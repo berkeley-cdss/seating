@@ -6,9 +6,8 @@ from flask.json import jsonify
 from flask_login import current_user, login_required
 from werkzeug.exceptions import HTTPException
 
-from server.controllers import exam_regex
 from server.models import SeatAssignment, db, Exam, Room, Seat, Student
-from server.forms import AssignSingleForm, EditExamForm, EditRoomForm, ExamForm, ImportStudentsForm, \
+from server.forms import AssignSingleForm, EditExamForm, EditRoomForm, ExamForm, ImportStudentsForm, clean_exam_name, \
     RoomForm, ChooseRoomForm, ImportStudentFromCanvasRosterForm, DeleteStudentForm, \
     AssignForm, EmailForm, EmailPreviewForm, EditStudentForm, UploadRoomForm, ChooseCourseOfferingForm, EditStudentsForm, \
     PreviewLayoutForm, RemoveDeletedRoomPreferencesForm
@@ -300,18 +299,18 @@ def _exam_exists_message(name):
 
 # Input: offering, the course; display_name, the name staff typed, like 'Midterm 2'.
 # Output: an unused internal name for that course, like 'midterm_2'.
-# Description: Lowercases, drops all but letters, digits, spaces, hyphens and underscores,
-# then turns spaces and hyphens into '_'. Adds 'exam_' in front if that leaves nothing or a
-# start the exam URLs don't allow (like 'new'). Adds '_2', '_3', ... if the name is taken.
+# Description: Cleans the name with clean_exam_name (ExamForm already refused names that clean
+# to '' or clash with other URLs). Adds '_2', '_3', ... if the name is taken, cutting the name
+# so it stays within 255 characters.
 def _internal_exam_name(offering, display_name):
-    name = re.sub(r'[^a-z0-9 _-]', '', display_name.lower())
-    name = re.sub(r'[ -]+', '_', name)
-    if not re.fullmatch(exam_regex, name):
-        name = 'exam_' + name
+    name = clean_exam_name(display_name)
     taken = {exam.name for exam in offering.exams}
     candidate, number = name, 2
     while candidate in taken:
-        candidate, number = f'{name}_{number}', number + 1
+        suffix = f'_{number}'
+        # cut the name so name + suffix fits in the 255-character column
+        candidate = name[:255 - len(suffix)].rstrip('_') + suffix
+        number += 1
     return candidate
 
 
