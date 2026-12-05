@@ -270,12 +270,12 @@ def new_exam(offering):
     if form.validate_on_submit():
         # a rollback expires the offering: read what the error paths need first
         canvas_id, display_name = offering.canvas_id, form.display_name.data
-        name = _internal_exam_name(offering, display_name)
         offering_url = url_for('views.offering', offering=offering)
 
         def find_exam():
             return Exam.query.filter_by(offering_canvas_id=canvas_id, name=name).first()
         try:
+            name = _internal_exam_name(offering, display_name)
             if form.active.data:
                 # only one exam can be active at a time, so deactivate all others first
                 offering.mark_all_exams_as_inactive()
@@ -284,17 +284,21 @@ def new_exam(offering):
             if offering.ensure_one_exam_is_active():
                 flash("No active exam left. The first exam is activated by default.", 'info')
         except Exception:
-            _flash_unexpected_error(f"create exam '{name}'")
+            _flash_unexpected_error(f"create exam '{display_name}'")
             return redirect(offering_url)
         # _internal_exam_name skips taken names, so a duplicate is one someone else just created
-        if _commit_or_flash(f"create exam '{name}'", find_exam, lambda exam: _exam_exists_message(name)):
+        if _commit_or_flash(f"create exam '{display_name}'", find_exam,
+                            lambda exam: _exam_exists_message(display_name, exam.display_name)):
             flash(f"Created exam '{display_name}'.", 'success')
         return redirect(offering_url)
     return render_template("upsert_exam.html", title=title, form=form, exam=None)
 
 
-def _exam_exists_message(name):
-    return f"An exam named '{name}' already exists in this offering."
+# display_name is what staff typed; existing_display_name is the exam just saved by someone else
+# whose internal name is the same.
+def _exam_exists_message(display_name, existing_display_name):
+    return (f"Couldn't create exam '{display_name}': it matches exam '{existing_display_name}', "
+            "which was just created. Check the exam list before creating it again.")
 
 
 # Input: offering, the course; display_name, the name staff typed, like 'Midterm 2'.
