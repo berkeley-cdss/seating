@@ -5,7 +5,7 @@ from wtforms import FieldList, FormField, SelectField, ValidationError, BooleanF
     StringField, SubmitField, TextAreaField, DateTimeField, IntegerField, widgets
 from wtforms import Form as NoCsrfForm
 from flask_wtf.file import FileRequired, FileAllowed
-from wtforms.validators import Email, InputRequired, URL, Optional, DataRequired
+from wtforms.validators import Email, InputRequired, URL, Optional, DataRequired, Length
 from server.controllers import exam_regex
 from server.services.email.templates import VARIABLES, unknown_variables
 from server.typings.enum import AssignmentImportStrategy, NewRowImportStrategy, UpdatedRowImportStrategy, \
@@ -28,21 +28,33 @@ class ChooseCourseOfferingForm(FlaskForm):
 
 
 class ExamFormBase(FlaskForm):
-    display_name = StringField('display_name', [InputRequired()], render_kw={
-                               "placeholder": "Midterm 1"})
+    display_name = StringField('display_name',
+                               [DataRequired(message="Exam name cannot be blank."),
+                                Length(max=255, message="Exam name must be 255 characters or fewer.")],
+                               filters=[lambda value: value.strip() if value else value],
+                               render_kw={"placeholder": "Midterm 1"})
     active = BooleanField('active', default=True)
 
     cancel = SubmitField('cancel')
 
 
+# Turns a display name into its internal name, like 'Midterm 2' -> 'midterm_2'.
+# Returns '' if no letters or digits are left.
+def clean_exam_name(display_name):
+    name = re.sub(r'[^a-z0-9 _-]', '', display_name.lower())
+    return re.sub(r'[ _-]+', '_', name).strip('_')
+
+
 class ExamForm(ExamFormBase):
-    name = StringField('name', [InputRequired()], render_kw={"placeholder": "midterm1"})
     submit = SubmitField('create')
 
-    def validate_name(form, field):
-        pattern = '^{}$'.format(exam_regex)
-        if not re.match(pattern, field.data):
-            raise ValidationError('Exam name must be match pattern {}'.format(pattern))
+    # Refuses a display name whose internal name would be empty or clash with other exam URLs.
+    def validate_display_name(self, field):
+        name = clean_exam_name(field.data)
+        if not name:
+            raise ValidationError('Exam name must contain a letter or number.')
+        if not re.fullmatch(exam_regex, name):
+            raise ValidationError('Exam name cannot start with new, offerings, exams or student.')
 
 
 class EditExamForm(ExamFormBase):

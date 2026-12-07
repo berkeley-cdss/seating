@@ -14,13 +14,9 @@
 
 {% macro field(field) %}
   {{ field(**kwargs)|safe }}
-  {% if field.errors %}
-  <ul>
-    {% for error in field.errors %}
-      <li>{{ error }}</li>
-    {% endfor %}
-  </ul>
-  {% endif %}
+  {% for error in field.errors %}
+    <div class="form-text text-danger">{{ error }}</div>
+  {% endfor %}
 {% endmacro %}
 
 {% macro room(room, highlight_seat_id=none, show_attributes=false, staff=true, remove_link=false, proctor=false) %}

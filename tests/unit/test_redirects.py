@@ -41,15 +41,108 @@ def test_importing_without_choosing_a_course(seeded_db, login_as):
 
 def test_new_exam(staff):
     response = staff.post('/offerings/1234567/exams/new/',
-                          data={'name': 'final', 'display_name': 'Final', 'active': 'y', 'submit': 'y'})
+                          data={'display_name': 'Final', 'active': 'y', 'submit': 'y'})
     _lands_on(response, OFFERING_URL)
     assert Exam.query.filter_by(name='final').one().is_active
     assert not db.session.get(Exam, 1).is_active
 
 
+@pytest.mark.parametrize('display_name, name', [
+    ('Midterm 2', 'midterm_2'),
+    ('Final - Makeup (Room B)', 'final_makeup_room_b'),
+    ('Midterm1', 'midterm1_2'),
+    ('  Midterm 2  ', 'midterm_2'),
+    (' Midterm', 'midterm'),
+    ('- Final -', 'final'),
+    ('a__b', 'a_b'),
+    ('a _ b', 'a_b'),
+])
+def test_new_exam_internal_name_comes_from_display_name(staff, display_name, name):
+    _create_exam(staff, display_name)
+    exam = Exam.query.filter_by(offering_canvas_id='1234567', name=name).one()
+    assert exam.display_name == display_name.strip()
+    assert staff.get(f'/offerings/1234567/exams/{name}/').status_code == 200
+
+
+# Input: staff, a logged-in test client; display_name, the name to type in.
+# Output: the response from submitting the create-exam form.
+def _create_exam(staff, display_name):
+    return staff.post('/offerings/1234567/exams/new/', data={'display_name': display_name, 'submit': 'y'})
+
+
+def test_repeated_display_names_get_numbered(staff):
+    for _ in range(3):
+        _create_exam(staff, 'Final')
+    exams = Exam.query.filter_by(offering_canvas_id='1234567', display_name='Final')
+    assert sorted(exam.name for exam in exams) == ['final', 'final_2', 'final_3']
+
+
+@pytest.mark.parametrize('display_name, error', [
+    ('!!!', 'Exam name must contain a letter or number.'),
+    ('_', 'Exam name must contain a letter or number.'),
+    ('_ _', 'Exam name must contain a letter or number.'),
+    ('New', 'Exam name cannot start with new, offerings, exams or student.'),
+    ('New Final', 'Exam name cannot start with new, offerings, exams or student.'),
+    ('Student Final', 'Exam name cannot start with new, offerings, exams or student.'),
+])
+def test_new_exam_rejects_names_with_no_usable_internal_name(staff, display_name, error):
+    exam_count = Exam.query.count()
+    response = _create_exam(staff, display_name)
+    assert response.status_code == 200
+    assert error in response.get_data(as_text=True)
+    assert Exam.query.count() == exam_count
+
+
+def test_editing_an_exam_allows_any_nonblank_display_name(staff):
+    # editing never changes the internal name, so only blank names are refused
+    staff.post(f'{EXAM_URL}/edit/', data={'display_name': 'New Final!!', 'submit': 'y'})
+    assert db.session.get(Exam, 1).display_name == 'New Final!!'
+
+
+def test_long_repeated_name_keeps_its_number(staff):
+    display_name = 'a' * 255
+    _create_exam(staff, display_name)
+    _create_exam(staff, display_name)
+    names = sorted(exam.name for exam in Exam.query.filter_by(display_name=display_name))
+    assert names == ['a' * 253 + '_2', 'a' * 255]
+
+
+def test_cutting_a_long_name_does_not_leave_double_underscores(staff):
+    # the second exam's name is cut to 'aaa…a_' to make room for '_2': drop that '_'
+    display_name = 'a' * 252 + ' bb'
+    _create_exam(staff, display_name)
+    _create_exam(staff, display_name)
+    names = sorted(exam.name for exam in Exam.query.filter_by(display_name=display_name))
+    assert names == ['a' * 252 + '_2', 'a' * 252 + '_bb']
+
+
+@pytest.mark.parametrize('display_name', ['', ' ', '  \t  '])
+def test_new_exam_rejects_blank_display_name(staff, display_name):
+    exam_count = Exam.query.count()
+    response = _create_exam(staff, display_name)
+    assert response.status_code == 200
+    assert 'Exam name cannot be blank.' in response.get_data(as_text=True)
+    assert Exam.query.count() == exam_count
+
+
+def test_new_exam_rejects_display_name_over_255_characters(staff):
+    exam_count = Exam.query.count()
+    response = _create_exam(staff, 'a' * 256)
+    assert response.status_code == 200
+    assert 'Exam name must be 255 characters or fewer.' in response.get_data(as_text=True)
+    assert Exam.query.count() == exam_count
+
+
+def test_editing_an_exam_rejects_blank_display_name(staff):
+    response = staff.post(f'{EXAM_URL}/edit/', data={'display_name': ' ', 'submit': 'y'})
+    assert response.status_code == 200
+    assert 'Exam name cannot be blank.' in response.get_data(as_text=True)
+    assert db.session.get(Exam, 1).display_name == 'Midterm 1'
+
+
 def test_new_exam_left_inactive(staff):
     response = staff.post('/offerings/1234567/exams/new/',
-                          data={'name': 'final', 'display_name': 'Final', 'submit': 'y'})
+                          data={'display_name': 'Final', 'submit': 'y'})
     _lands_on(response, OFFERING_URL)
     assert not Exam.query.filter_by(name='final').one().is_active
     assert db.session.get(Exam, 1).is_active
@@ -59,7 +152,7 @@ def test_new_exam_left_inactive_with_no_active_exam(staff):
     db.session.get(Exam, 1).is_active = False
     db.session.commit()
     response = staff.post('/offerings/1234567/exams/new/',
-                          data={'name': 'final', 'display_name': 'Final', 'submit': 'y'})
+                          data={'display_name': 'Final', 'submit': 'y'})
     _lands_on(response, OFFERING_URL)
     with staff.session_transaction() as session:
         assert ('info', 'No active exam left. The first exam is activated by default.') in session['_flashes']

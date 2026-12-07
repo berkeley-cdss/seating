@@ -47,16 +47,6 @@ def _assert_unexpected_error_flashed(client, message_start):
     assert 'oski' not in message and 'db.internal' not in message
 
 
-def test_duplicate_exam_name_is_reported_plainly(staff):
-    response = staff.post('/offerings/1234567/exams/new/',
-                          data={'name': 'midterm1', 'display_name': 'Midterm 1 again', 'submit': 'y'})
-    # the form comes back, filled in, to pick another name
-    assert response.status_code == 200
-    assert b'Midterm 1 again' in response.data
-    assert escape("An exam named 'midterm1' already exists in this offering.") in response.text
-    assert Exam.query.filter_by(offering_canvas_id='1234567', name='midterm1').count() == 1
-
-
 def test_database_error_shows_a_reference_and_logs_the_error(staff, database_goes_down, caplog):
     staff.post(f'{EXAM_URL}/delete/')
     _assert_unexpected_error_flashed(staff, "Couldn't delete exam 'Midterm 1'")
@@ -129,8 +119,8 @@ EDIT_ROOM = {'display_name': 'Soda 999', 'movable_seats-0-attributes': '', 'mova
 # each action, and the start of what it says when the database fails under it
 DATABASE_FAILURES = {
     'hide offering': ('/offerings/1234567/hide/', {}, "Couldn't hide Introduction to Software Engineering (Fall 2023)"),
-    'create exam': ('/offerings/1234567/exams/new/', {'name': 'final', 'display_name': 'Final', 'submit': 'y'},
-                    "Couldn't create exam 'final'"),
+    'create exam': ('/offerings/1234567/exams/new/', {'display_name': 'Final', 'submit': 'y'},
+                    "Couldn't create exam 'Final'"),
     'edit exam': (f'{EXAM_URL}/edit/', {'display_name': 'Midterm One', 'submit': 'y'},
                   "Couldn't edit exam 'Midterm One'"),
     'toggle exam': (f'{EXAM_URL}/toggle/', {}, "Couldn't activate or deactivate exam 'Midterm 1'"),
@@ -183,10 +173,12 @@ def _clash_with(make_duplicate):
 
 def test_exam_created_meanwhile_is_reported_plainly(staff, monkeypatch):
     # another request created it after the check for an existing exam
+    # 'FINAL!' and 'Final' both get the internal name 'final'
     monkeypatch.setattr(db.session, 'commit', _clash_with(
-        lambda: Exam(offering_canvas_id='1234567', name='final', display_name='Final', is_active=False)))
-    staff.post('/offerings/1234567/exams/new/', data={'name': 'final', 'display_name': 'Final', 'submit': 'y'})
-    assert _flashes(staff) == [('error', "An exam named 'final' already exists in this offering.")]
+        lambda: Exam(offering_canvas_id='1234567', name='final', display_name='FINAL!', is_active=False)))
+    staff.post('/offerings/1234567/exams/new/', data={'display_name': 'Final', 'submit': 'y'})
+    assert _flashes(staff) == [('error', "Couldn't create exam 'Final': it matches exam 'FINAL!', "
+                                         "which was just created. Check the exam list before creating it again.")]
 
 
 def test_offering_imported_meanwhile_is_reported_plainly(seeded_db, login_as, monkeypatch):
@@ -241,8 +233,8 @@ def test_room_moved_onto_another_rooms_time_names_that_room(staff):
 
 
 @pytest.mark.parametrize('url, data, message_start', [
-    ('/offerings/1234567/exams/new/', {'name': 'final', 'display_name': 'Final', 'submit': 'y'},
-     "Couldn't create exam 'final'"),
+    ('/offerings/1234567/exams/new/', {'display_name': 'Final', 'submit': 'y'},
+     "Couldn't create exam 'Final'"),
     (f'{EXAM_URL}/rooms/import/from_manual/', {**EDIT_ROOM, 'display_name': 'Cory 277'},
      "Couldn't import room 'Cory 277'"),
     (f'{EXAM_URL}/rooms/1/edit', EDIT_ROOM, "Couldn't edit room 'Soda 999'"),
@@ -365,7 +357,7 @@ NO_ACTIVE_EXAM_LEFT = ('info', "No active exam left. The first exam is activated
 
 
 def test_created_exam_says_it_was_created(staff):
-    staff.post('/offerings/1234567/exams/new/', data={'name': 'final', 'display_name': 'Final', 'submit': 'y'})
+    staff.post('/offerings/1234567/exams/new/', data={'display_name': 'Final', 'submit': 'y'})
     assert _flashes(staff) == [('success', "Created exam 'Final'.")]
 
 
@@ -465,9 +457,9 @@ def test_broken_constraint_with_the_database_gone_is_unexpected(staff, database_
     def commit():
         raise IntegrityError(SECRET, {}, Exception('UNIQUE constraint failed'))
     monkeypatch.setattr(db.session, 'commit', commit)
-    response = staff.post('/offerings/1234567/exams/new/', data={'name': 'final', 'display_name': 'Final', 'submit': 'y'})
+    response = staff.post('/offerings/1234567/exams/new/', data={'display_name': 'Final', 'submit': 'y'})
     assert response.status_code == 302
-    _assert_unexpected_error_flashed(staff, "Couldn't create exam 'final'")
+    _assert_unexpected_error_flashed(staff, "Couldn't create exam 'Final'")
 
 
 def test_offering_shown_again_is_not_called_a_duplicate(seeded_db, login_as, monkeypatch):
@@ -535,8 +527,15 @@ def test_room_file_with_bad_numbers(staff, csv, message):
 def test_failure_before_saving_an_exam_is_unexpected(staff, monkeypatch):
     monkeypatch.setattr(Offering, 'mark_all_exams_as_inactive', _db_error)
     assert staff.post('/offerings/1234567/exams/new/',
-                      data={'name': 'final', 'display_name': 'Final', 'active': 'y', 'submit': 'y'}).status_code == 302
-    _assert_unexpected_error_flashed(staff, "Couldn't create exam 'final'")
+                      data={'display_name': 'Final', 'active': 'y', 'submit': 'y'}).status_code == 302
+    _assert_unexpected_error_flashed(staff, "Couldn't create exam 'Final'")
+
+
+def test_failure_naming_an_exam_is_unexpected(staff, monkeypatch):
+    monkeypatch.setattr(server.views, '_internal_exam_name', _db_error)
+    response = staff.post('/offerings/1234567/exams/new/', data={'display_name': 'Final', 'submit': 'y'})
+    assert response.status_code == 302
+    _assert_unexpected_error_flashed(staff, "Couldn't create exam 'Final'")
 
 
 def test_failed_room_preference_cleanup_keeps_the_room(staff, monkeypatch):
