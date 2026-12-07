@@ -41,7 +41,7 @@ def test_importing_without_choosing_a_course(seeded_db, login_as):
 
 def test_new_exam(staff):
     response = staff.post('/offerings/1234567/exams/new/',
-                          data={'name': 'final', 'display_name': 'Final', 'active': 'y', 'submit': 'y'})
+                          data={'display_name': 'Final', 'active': 'y', 'submit': 'y'})
     _lands_on(response, OFFERING_URL)
     assert Exam.query.filter_by(name='final').one().is_active
     assert not db.session.get(Exam, 1).is_active
@@ -142,7 +142,7 @@ def test_editing_an_exam_rejects_blank_display_name(staff):
 
 def test_new_exam_left_inactive(staff):
     response = staff.post('/offerings/1234567/exams/new/',
-                          data={'name': 'final', 'display_name': 'Final', 'submit': 'y'})
+                          data={'display_name': 'Final', 'submit': 'y'})
     _lands_on(response, OFFERING_URL)
     assert not Exam.query.filter_by(name='final').one().is_active
     assert db.session.get(Exam, 1).is_active
@@ -152,7 +152,7 @@ def test_new_exam_left_inactive_with_no_active_exam(staff):
     db.session.get(Exam, 1).is_active = False
     db.session.commit()
     response = staff.post('/offerings/1234567/exams/new/',
-                          data={'name': 'final', 'display_name': 'Final', 'submit': 'y'})
+                          data={'display_name': 'Final', 'submit': 'y'})
     _lands_on(response, OFFERING_URL)
     with staff.session_transaction() as session:
         assert ('info', 'No active exam left. The first exam is activated by default.') in session['_flashes']
