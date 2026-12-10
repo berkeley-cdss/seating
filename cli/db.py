@@ -4,7 +4,6 @@ from sqlalchemy import text
 
 from server.models import db, Exam
 from flask.cli import with_appcontext
-from tests.fixtures import seed_db as _seed_db
 
 
 @click.command('initdb')
@@ -36,10 +35,17 @@ def drop_db():
 @with_appcontext
 def seed_db():
     """
-    Seeds the database with data
-    There is no need to seed even in development, since the database is
-    dynamically populated when app launches, see stub.py
+    Seeds the database with the test fixtures (tests/fixtures)
     """
+    # imported here, not at the top: every app loads this module for its commands, and the
+    # deployed image leaves out tests/, so only seeding needs the fixtures
+    try:
+        from tests.fixtures import seed_db as _seed_db
+    except ModuleNotFoundError as error:
+        if error.name not in ('tests', 'tests.fixtures'):
+            raise
+        raise click.ClickException('Seeding needs the test fixtures (tests/fixtures), '
+                                   'which this copy of the app does not have.')
     click.echo('Seeding database...')
     _seed_db()
 
