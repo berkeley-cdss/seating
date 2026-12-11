@@ -3,7 +3,9 @@
 can't be found, none of it.
 """
 import pytest
+from sqlalchemy.exc import OperationalError
 
+import server.views
 from server.models import db, Exam, SeatAssignment, Student
 
 ASSIGN_URL = '/offerings/1234567/exams/midterm1/students/assign/'
@@ -41,6 +43,22 @@ def test_reassigning_keeps_every_seat_when_no_seat_fits_a_student(staff):
     assert response.status_code == 302
     assert seats() == before
     assert any('No seats were changed.' in message for message in flashes(staff))
+
+
+def test_reassigning_keeps_every_seat_when_an_unexpected_error_happens(staff, monkeypatch):
+    def database_error(exam):
+        raise OperationalError('SELECT secret', {}, Exception('could not connect to db.internal'))
+    monkeypatch.setattr(server.views, 'assign_students', database_error)
+    before = seats()
+    assert any(before.values())
+
+    response = staff.post(ASSIGN_URL, data={'reassign_all': 'y'})
+
+    assert response.status_code == 302
+    assert seats() == before
+    [message] = flashes(staff)
+    assert message.startswith("Couldn't reassign seats due to an unexpected error (ref ")
+    assert 'db.internal' not in message
 
 
 def test_reassigning_seats_every_student_again(staff):
