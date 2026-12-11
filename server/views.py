@@ -976,7 +976,6 @@ def edit_students(exam):  # noqa: C901
                 if student.assignment:
                     db.session.delete(student.assignment)
         db.session.commit()
-        # return redirect(url_for('views.students', exam=exam))
     for field, errors in form.errors.items():
         for error in errors:
             flash("{}: {}".format(field, error), 'error')
@@ -1002,29 +1001,51 @@ def delete_student(exam_student):
     return redirect(url_for('views.students', exam=exam))
 
 
+def _delete_all_assignments(exam):
+    """Deletes every seat assignment of the exam, without committing."""
+    # single DELETE ... WHERE seat_id IN (SELECT ...); no need to load every seat first
+    exam_seat_ids = select(Seat.id).join(Room, Seat.room_id == Room.id).where(Room.exam_id == exam.id)
+    SeatAssignment.query.filter(SeatAssignment.seat_id.in_(exam_seat_ids)).delete(synchronize_session=False)
+    # the delete skipped the session: forget any assignment it had loaded
+    db.session.expire_all()
+
+
+def _assign_all(exam, reassign):
+    """
+    Seats every student without a seat, or with reassign, every student afresh, and says how it went.
+    A reassignment's delete is committed only with the new seats: if they can't all be found,
+    everyone keeps their old seat.
+    """
+    action = "reassign seats" if reassign else "assign seats"
+    try:
+        if reassign:
+            _delete_all_assignments(exam)
+        assignments = assign_students(exam)
+        db.session.add_all(assignments)
+    except SeatAssignmentError as e:
+        _rollback_quietly()
+        flash(f"{e}\nNo seats were changed." if reassign else str(e), 'error')
+        return
+    except Exception:
+        _flash_unexpected_error(action)
+        return
+    if _commit_or_flash(action):
+        flash(f"Successfully assigned {len(assignments)} students.", 'success')
+
+
 @bp.route('/<exam:exam>/students/assign/', methods=['GET', 'POST'])
 def assign(exam):
     form = AssignForm()
     if form.validate_on_submit():
-        def delete_all_assignments_no_sync(e):
-            # single DELETE ... WHERE seat_id IN (SELECT ...); no need to load every seat first
-            exam_seat_ids = select(Seat.id).join(Room, Seat.room_id == Room.id).where(Room.exam_id == e.id)
-            SeatAssignment.query.filter(SeatAssignment.seat_id.in_(exam_seat_ids)).delete(synchronize_session=False)
-            db.session.commit()
+        # read before a rollback expires the exam
+        students_url = url_for('views.students', exam=exam)
         if 'delete_all' in request.form:
-            delete_all_assignments_no_sync(exam)
-            flash("Successfully deleted all assignments.", 'success')
-            return redirect(url_for('views.students', exam=exam))
-        elif 'reassign_all' in request.form:
-            delete_all_assignments_no_sync(exam)
-        try:
-            assignments = assign_students(exam)
-            db.session.add_all(assignments)
-            db.session.commit()
-            flash(f"Successfully assigned {len(assignments)} students.", 'success')
-        except SeatAssignmentError as e:
-            flash(str(e), 'error')
-        return redirect(url_for('views.students', exam=exam))
+            _delete_all_assignments(exam)
+            if _commit_or_flash("delete all assignments"):
+                flash("Successfully deleted all assignments.", 'success')
+        else:
+            _assign_all(exam, reassign='reassign_all' in request.form)
+        return redirect(students_url)
     return render_template('assign.html', exam=exam, form=form)
 
 

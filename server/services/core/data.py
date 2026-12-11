@@ -43,8 +43,6 @@ def update_room_from_manual_input(room, manual_input_dict):
 
 def _get_seats_from_manual_input(manual_input_dict):
     headers = set(['row', 'seat', 'x', 'y'])
-    for attr_set in manual_input_dict:
-        headers.union(attr_set)
     headers = list(headers)
     rows = []
     for attr_set, count in manual_input_dict.items():
