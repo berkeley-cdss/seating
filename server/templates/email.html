@@ -153,9 +153,11 @@
               // other buttons (send test) submit the form as usual
               if (event.submitter !== sendButton) { return; }
               event.preventDefault();
+              // as the server reads them (recipient_addresses): trimmed, lowercased, each once, so the
+              // count matches the emails sent even when an address repeats across batches
               var recipients = document.getElementById('to_addr').value.split(',')
-                  .map(function (address) { return address.trim(); })
-                  .filter(function (address) { return address; });
+                  .map(function (address) { return address.trim().toLowerCase(); })
+                  .filter(function (address, i, all) { return address && all.indexOf(address) === i; });
               if (!recipients.length) {
                   progress.textContent = 'Enter at least one student email address.';
                   return;
