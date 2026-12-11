@@ -68,14 +68,28 @@ def _construct_email(form, **fields):
     return construct_email(from_addr=sender, reply_to=form.reply_to.data, **fields)
 
 
-def email_about_assignment(exam, form, to_addrs):
+def _normalize_address(address):
+    return address.strip().lower()
+
+
+def recipient_addresses(to_addrs):
+    """
+    The addresses in `to_addrs` (a comma-separated string, as staff type it, or a list), trimmed and
+    lowercased, without blanks or repeats, in the order given: "a@x.edu, A@x.edu," is just a@x.edu.
+    """
     if isinstance(to_addrs, str):
-        to_addrs = to_addrs.strip().split(',')
+        to_addrs = to_addrs.split(',')
+    return list(dict.fromkeys(filter(None, map(_normalize_address, to_addrs or []))))
+
+
+def email_about_assignment(exam, form, to_addrs):
+    to_addrs = recipient_addresses(to_addrs)
     if not to_addrs:
         return set(), set()
     success_addrs, failure_addrs = set(), set()
-    # substitution reads assignment -> seat -> room for every student: load them in one query
-    email_student_map = {s.email: s for s in exam.get_students(with_seat=True)}
+    # substitution reads assignment -> seat -> room for every student: load them in one query.
+    # Addresses match whatever their case, as on import; a student is emailed at the address on file
+    email_student_map = {_normalize_address(s.email): s for s in exam.get_students(with_seat=True)}
     email_messages = []
     for to_addr in to_addrs:
         student = email_student_map.get(to_addr, None)
@@ -85,7 +99,7 @@ def email_about_assignment(exam, form, to_addrs):
             continue
         email_message = _construct_email(
             form,
-            to_addr=to_addr,
+            to_addr=student.email,
             subject=subject,
             body=body,
             body_html=body_html,
@@ -103,7 +117,7 @@ def email_about_assignment(exam, form, to_addrs):
             failure_addrs.add(msg['To'])
         for msg, _ in successful_emails:
             success_addrs.add(msg['To'])
-            student = email_student_map.get(msg['To'], None)
+            student = email_student_map.get(_normalize_address(msg['To']), None)
             if student:
                 student.assignment.emailed = True
         db.session.commit()

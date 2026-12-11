@@ -160,3 +160,35 @@ def test_batches_survive_a_test_send(seated, sent, login_as):
 def test_single_student_page_sends_in_one_request(seeded_db, login_as):
     page = login_as(1).get(f'{EXAM_URL}/students/{_student("234567").id}/email/').get_data(as_text=True)
     assert BATCH_URL not in page
+
+
+@pytest.mark.parametrize('typed, expected', [
+    ('a@x.edu, b@x.edu', ['a@x.edu', 'b@x.edu']),
+    (' A@X.edu ,b@x.edu,, a@x.edu ,', ['a@x.edu', 'b@x.edu']),
+    (['B@x.edu ', 'b@x.edu', ''], ['b@x.edu']),
+    ('  ', []),
+    (None, []),
+])
+def test_recipient_addresses_are_trimmed_lowercased_and_listed_once(typed, expected):
+    assert email_service.recipient_addresses(typed) == expected
+
+
+def test_typed_recipients_are_each_emailed_once(app, seated, sent):
+    # spaces after the commas, the same student twice, an address in other case: as typed on the
+    # single-student page, or on the email page without JavaScript
+    seated[1].email = 'Sharon.Lovera@Berkeley.edu'
+    db.session.commit()
+    typed = f' {seated[0].email}, {seated[1].email.lower()} ,{seated[0].email.upper()}, '
+    with app.test_request_context():
+        successful, failed = email_about_assignment(db.session.get(Exam, 1), _form(), typed)
+    assert successful == {seated[0].email, seated[1].email} and not failed
+    assert [message['To'] for message in sent] == [seated[0].email, seated[1].email]
+    db.session.expire_all()
+    assert _student('345678').assignment.emailed and not _student('456789').assignment.emailed
+
+
+def test_unknown_typed_recipients_fail_once(app, seated, sent):
+    with app.test_request_context():
+        successful, failed = email_about_assignment(db.session.get(Exam, 1), _form(),
+                                                    'Nobody@x.edu, nobody@x.edu')
+    assert not successful and failed == {'nobody@x.edu'} and not sent
