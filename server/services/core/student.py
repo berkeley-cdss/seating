@@ -8,7 +8,7 @@ from server.services.csv import from_csv_safe
 from server.typings.enum import AssignmentImportStrategy, \
     MissingRowImportStrategy, NewRowImportStrategy, UpdatedRowImportStrategy
 from server.typings.exception import DataValidationError
-from server.models import Seat, SeatAssignment, Student
+from server.models import Seat, SeatAssignment, Student, db
 
 
 SPECIAL_HEADERS = ['email', 'name', 'bcourses id', 'canvas id', 'student id', 'emailed', 'seat id', 'assignment',

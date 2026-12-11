@@ -261,3 +261,20 @@ def test_offline_upgrade_writes_the_unique_seat_assignment_indexes(migrations_ap
     printed = capsys.readouterr().out
     assert 'CREATE UNIQUE INDEX ix_seat_assignments_seat_id' in printed
     assert 'CREATE UNIQUE INDEX ix_seat_assignments_student_id' in printed
+
+
+def test_unique_seat_assignments_matches_along_paths_deeper_than_pythons_recursion_limit():
+    """Each student holds their own seat and could take the next; the last one wants only seat 0, so
+    seating them moves all 5000 along by one."""
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).parents[2] / 'server/migrations/versions/0002_unique_seat_assignments.py'
+    spec = importlib.util.spec_from_file_location('unique_seat_assignments', path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    n = 5000
+    rows = [(i, i) for i in range(n)] + [(i, i + 1) for i in range(n)] + [(n, 0)]
+
+    kept = migration._match(rows, set(), set())
+
+    assert kept == {(i, i + 1) for i in range(n)} | {(n, 0)}

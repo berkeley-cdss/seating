@@ -45,7 +45,8 @@ def _match(rows, students, seats):
     A largest set of `rows` (student_id, seat_id) with no student and no seat twice, leaving out the
     students and seats in `students` and `seats`. By augmenting paths (Kuhn's algorithm), so a row is
     only ever given up for two that seat more students; students and seats in id order, so it's the
-    same each time.
+    same each time. The search keeps its own stack: a path can pass through thousands of students,
+    as after a double-clicked "Reassign all", deeper than Python's recursion limit.
     """
     options = {}
     for student_id, seat_id in sorted(rows):
@@ -53,18 +54,31 @@ def _match(rows, students, seats):
             options.setdefault(student_id, []).append(seat_id)
     holder = {}  # seat -> student
 
-    def seat(student_id, tried):
-        for seat_id in options[student_id]:
+    for start in options:
+        tried = set()
+        # each entry: a student on the path, the next of their seats to try, and the seat that led to them
+        stack = [[start, 0, None]]
+        while stack:
+            entry = stack[-1]
+            student_id, i, _ = entry
+            if i == len(options[student_id]):
+                stack.pop()
+                continue
+            entry[1] += 1
+            seat_id = options[student_id][i]
             if seat_id in tried:
                 continue
             tried.add(seat_id)
-            if seat_id not in holder or seat(holder[seat_id], tried):
-                holder[seat_id] = student_id
-                return True
-        return False
-
-    for student_id in options:
-        seat(student_id, set())
+            if seat_id in holder:
+                # try moving the seat's student to another of theirs
+                stack.append([holder[seat_id], 0, seat_id])
+                continue
+            # a free seat: the last student on the path takes it, and each before them the seat the
+            # next one held
+            for path_student, _, came_from in reversed(stack):
+                holder[seat_id] = path_student
+                seat_id = came_from
+            break
     return {(student_id, seat_id) for seat_id, student_id in holder.items()}
 
 
