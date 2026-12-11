@@ -441,18 +441,41 @@ def _save_new_room(room, say_so=True):
     return saved
 
 
+def _master_sheet_tabs():
+    """
+    The master room sheet's tabs, one per room, and None; or no tabs, and why they can't be listed.
+    The page's other ways to import a room don't need the sheet, so it still works without it.
+    """
+    url = current_app.config.get('MASTER_ROOM_SHEET_URL')
+    if not url:
+        return [], "No master room sheet is set up for Seating, so import the room another way."
+    try:
+        return get_spreadsheet_tabs(url), None
+    except GcpError as e:
+        # written for users: the sheet isn't shared with Seating, or Google refused
+        current_app.logger.warning("Couldn't list the master room sheet's tabs: %s", e)
+        return [], f"Couldn't read the master room sheet ({e}), so import the room another way."
+    except Exception:
+        ref = secrets.token_hex(4)
+        current_app.logger.exception("Couldn't list the master room sheet's tabs (ref %s)", ref)
+        return [], (f"Couldn't read the master room sheet due to an unexpected error (ref {ref}), "
+                    "so import the room another way.")
+
+
 @bp.route('/<exam:exam>/rooms/import/')
 def import_room(exam):
     """
     Path: /offerings/<canvas_id>/exams/<exam_name>/rooms/import
     """
     new_form = RoomForm()
-    choose_form = ChooseRoomForm(room_list=get_spreadsheet_tabs(current_app.config.get('MASTER_ROOM_SHEET_URL')))
+    tabs, master_sheet_problem = _master_sheet_tabs()
+    choose_form = ChooseRoomForm(room_list=tabs)
     upload_form = UploadRoomForm()
     return render_template('new_room.html',
                            exam=exam, new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'))
+                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'),
+                           master_sheet_problem=master_sheet_problem)
 
 
 @bp.route('/<exam:exam>/rooms/import/from_custom_sheet/', methods=['GET', 'POST'])
@@ -490,9 +513,13 @@ def import_room_from_master_sheet(exam):
     # a failed save rolls back, which expires the exam
     exam_url = url_for('views.exam', exam=exam)
     new_form = RoomForm()
-    choose_form = ChooseRoomForm(room_list=get_spreadsheet_tabs(current_app.config.get('MASTER_ROOM_SHEET_URL')))
+    tabs, master_sheet_problem = _master_sheet_tabs()
+    choose_form = ChooseRoomForm(room_list=tabs)
     upload_form = UploadRoomForm()
-    if choose_form.validate_on_submit():
+    if master_sheet_problem:
+        # without its tabs, every room chosen would be refused as not a choice: say why instead
+        flash(master_sheet_problem, 'error')
+    elif choose_form.validate_on_submit():
         # one message for all the rooms imported: flashes are kept in the session cookie, which is small
         imported = 0
         for r in choose_form.rooms.data:
@@ -513,7 +540,8 @@ def import_room_from_master_sheet(exam):
                            exam=exam,
                            new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'))
+                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'),
+                           master_sheet_problem=master_sheet_problem)
 
 
 @bp.route('/<exam:exam>/rooms/import/from_csv_upload/', methods=['GET', 'POST'])
