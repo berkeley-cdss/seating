@@ -189,3 +189,21 @@ def test_a_students_own_old_seat_is_no_clash(exam, seated):
     seated.assignment = SeatAssignment(seat=other_seat)
     db.session.commit()
     assert _single_assignment_clash(seated.id, free_seat(exam).id, old_seat_id).seat_id == other_seat.id
+
+
+def test_importing_a_student_listed_twice_who_loses_their_seat_then_gets_another(exam, seated):
+    """The first row takes away a seat that no longer fits; the second gives the student a new one."""
+    old_seat = seated.assignment.seat
+    old_seat.attributes = {'righty'}
+    new_seat = free_seat(exam, other_than={old_seat.id})
+    db.session.commit()
+    row = {'canvas id': seated.canvas_id, 'email': seated.email, 'name': seated.name, 'righty': 'false'}
+    _, updated, invalid, _ = prepare_students(
+        exam, ['canvas id', 'email', 'name', 'righty', 'seat id'],
+        [{**row, 'seat id': ''}, {**row, 'seat id': str(new_seat.id)}],
+        config=StudentImportConfig(revalidate_existing_assignments=True))
+    assert not invalid
+    db.session.add_all(updated)
+    db.session.commit()
+
+    assert [row.seat_id for row in rows_of(seated.id)] == [new_seat.id]

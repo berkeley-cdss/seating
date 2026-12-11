@@ -186,6 +186,26 @@ def test_unique_seat_assignments_drops_duplicates_and_refuses_new_ones(migration
         sql('INSERT INTO seat_assignments (student_id, seat_id, emailed) VALUES (1, 3, 0)')
 
 
+def test_unique_seat_assignments_keeps_a_seat_whose_other_student_moves_on(migrations_app):
+    """Student 1 has seats 1 and 2, and student 2 seat 2: keeping student 1 in seat 1 frees seat 2,
+    so student 2 keeps it, rather than being dropped for the row of student 1 that goes too."""
+    upgrade(revision='0001_baseline')
+    sql("INSERT INTO offerings (id, canvas_id, name, code, start_at) VALUES (1, '101', 'CS 1', 'CS1', '2026')")
+    sql("INSERT INTO exams (id, offering_canvas_id, name, display_name, is_active) VALUES (1, '101', 'mt', 'MT', 1)")
+    sql("INSERT INTO rooms (id, exam_id, name, display_name) VALUES (1, 1, 'r', 'R')")
+    for n in (1, 2):
+        sql("INSERT INTO seats (id, room_id, fixed, name, attributes) VALUES (:n, 1, 1, :name, '')", n=n, name=f'A{n}')
+        sql("INSERT INTO students (id, exam_id, canvas_id, email, name, wants, avoids, room_wants, room_avoids) "
+            "VALUES (:n, 1, :n, 'x@y.edu', 'X', '', '', '', '')", n=n)
+    for student, seat in [(1, 1), (1, 2), (2, 2)]:
+        sql('INSERT INTO seat_assignments (student_id, seat_id, emailed) VALUES (:student, :seat, 0)',
+            student=student, seat=seat)
+
+    upgrade()
+
+    assert sql('SELECT student_id, seat_id FROM seat_assignments ORDER BY student_id') == [(1, 1), (2, 2)]
+
+
 def test_unique_seat_assignments_downgrades_to_plain_indexes(migrations_app):
     upgrade()
     assert seat_assignment_indexes() == {'ix_seat_assignments_seat_id': True, 'ix_seat_assignments_student_id': True}

@@ -8,8 +8,8 @@ seat_assignments' primary key is (student_id, seat_id), which let two requests (
 "Assign", or two staff at once) give one seat to two students, or one student two seats. Its
 indexes on seat_id and student_id become unique.
 
-A database may already hold such duplicates. The upgrade keeps one assignment of each seat (that of
-the student with the lowest id), then one of each student (the lowest seat id), deletes the rest and
+A database may already hold such duplicates. The upgrade goes through the assignments by student id,
+then seat id, keeping each one whose student and seat aren't already kept; it deletes the rest and
 logs how many, so the students left without a seat can be assigned again.
 """
 import logging
@@ -29,20 +29,30 @@ logger = logging.getLogger('alembic.runtime.migration')
 COLUMNS = ('seat_id', 'student_id')
 
 
+def _lock():
+    """
+    Keeps other connections from writing assignments until the migration commits, so none can add a
+    duplicate between the deletes and the unique indexes. Postgres runs the whole migration in one
+    transaction; SQLite allows one writer anyway.
+    """
+    if op.get_context().dialect.name == 'postgresql':
+        op.execute('LOCK TABLE seat_assignments IN SHARE ROW EXCLUSIVE MODE')
+
+
 def _delete_duplicates():
-    """Deletes all but one assignment of each seat, then of each student, and returns how many."""
+    """Deletes assignments until each seat and each student has at most one, and returns how many."""
     bind = op.get_bind()
     table = sa.table('seat_assignments', sa.column('student_id'), sa.column('seat_id'))
     rows = bind.execute(sa.select(table.c.student_id, table.c.seat_id)
                         .order_by(table.c.student_id, table.c.seat_id)).all()
-    # done in Python, not in one DELETE with a subquery on the same table, which MySQL refuses
-    one_per_seat = {}
-    for student_id, seat_id in sorted(rows, key=lambda row: (row.seat_id, row.student_id)):
-        one_per_seat.setdefault(seat_id, student_id)
-    one_per_student = {}
-    for seat_id, student_id in sorted(one_per_seat.items(), key=lambda item: (item[1], item[0])):
-        one_per_student.setdefault(student_id, seat_id)
-    keep = set(one_per_student.items())
+    # in one pass, so a row is only deleted for a row that is kept: two passes (one per seat, then
+    # one per student) could drop a seat's only other student for a row the second pass then deletes
+    keep, seats, students = set(), set(), set()
+    for student_id, seat_id in rows:
+        if student_id not in students and seat_id not in seats:
+            keep.add((student_id, seat_id))
+            students.add(student_id)
+            seats.add(seat_id)
     deleted = [(student_id, seat_id) for student_id, seat_id in rows if (student_id, seat_id) not in keep]
     for student_id, seat_id in deleted:
         bind.execute(table.delete().where(table.c.student_id == student_id, table.c.seat_id == seat_id))
@@ -66,20 +76,18 @@ def _set_unique(unique):
         if existing.get(name) == unique:
             # e.g. a database that create_all built from the current models
             continue
-        if name not in existing:
-            op.create_index(name, 'seat_assignments', [column], unique=unique)
-            continue
-        # MySQL won't drop the only index on a foreign key's column, so a stand-in covers it while
-        # the index is made again
-        stand_in = f'{name}_tmp'
-        op.create_index(stand_in, 'seat_assignments', [column], unique=unique)
-        op.drop_index(name, table_name='seat_assignments')
+        if name in existing:
+            op.drop_index(name, table_name='seat_assignments')
         op.create_index(name, 'seat_assignments', [column], unique=unique)
-        op.drop_index(stand_in, table_name='seat_assignments')
 
 
 def upgrade():
-    if not context.is_offline_mode():
+    _lock()
+    if context.is_offline_mode():
+        # which duplicates to delete depends on the rows, which a script written without the database
+        # can't know: on a database with any, the script stops at the unique indexes, changing nothing
+        logger.warning('Writing SQL without the database: delete any duplicate seat assignments before running it')
+    else:
         deleted = _delete_duplicates()
         if deleted:
             logger.warning('Deleted %d seat assignments that gave a seat to a second student, or a student '

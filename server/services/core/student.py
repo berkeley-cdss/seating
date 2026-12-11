@@ -338,7 +338,15 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
                             _give_seat(student, seat, emailed == 'true')
                             break
         if unseat_from is not None and student.assignment.seat is unseat_from:
+            old = student.assignment
             student.unassign()
+            # deleted now, not at the commit: a later row for the same student may give them another
+            # seat, whose row a flush would insert before deleting this one
+            if old in db.session.deleted:
+                # with the student, whose changes still name the deleted row until they're saved too
+                db.session.flush([old, student])
+                # the seat still points at the deleted row: read it again, now free
+                db.session.expire(unseat_from, ['assignment'])
 
         matcher.add(student)
         if not matcher.first_listing(student):
