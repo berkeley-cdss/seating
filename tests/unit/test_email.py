@@ -1,7 +1,7 @@
 import pytest
 from unittest.mock import patch
 from server.services.email import SMTPConfig
-from server.services.email.smtp import construct_email, send_single_email, send_emails
+from server.services.email.smtp import construct_email, send_emails
 import server.services.email.templates as templates
 from server.typings.enum import EmailTemplate
 from email.message import Message
@@ -14,6 +14,15 @@ TEST_BODY_HTML = '<html><body><h1>Test Body</h1></body></html>'
 
 # the SMTP server is stubbed out in the tests that use this
 _email_config = SMTPConfig('smtp.example.com', 587, 'user', 'pass', TEST_FROM_EMAIL)
+
+
+def _send_one(*, smtp, **email):
+    """
+    builds one email and sends it, asserting that it went out
+    """
+    successful_emails, failed_emails = send_emails(smtp=smtp, messages=[construct_email(**email)])
+    assert not failed_emails
+    assert len(successful_emails) == 1
 
 
 def _get_content(msg: Message, type='text/html'):
@@ -36,13 +45,11 @@ def test_send_plain_text_email(mock_smtp):
     Stubs out the SMTP server and checks that plain text email is sent correctly
     """
 
-    success = send_single_email(smtp=_email_config,
-                                from_addr=TEST_FROM_EMAIL,
-                                to_addr=TEST_TO_EMAIL,
-                                subject=TEST_SUBJECT,
-                                body=TEST_BODY)
-
-    assert success[0]
+    _send_one(smtp=_email_config,
+              from_addr=TEST_FROM_EMAIL,
+              to_addr=TEST_TO_EMAIL,
+              subject=TEST_SUBJECT,
+              body=TEST_BODY)
 
     # check the use of smtp server
     mock_smtp.assert_called_with(_email_config.smtp_server, _email_config.smtp_port)
@@ -74,14 +81,12 @@ def test_send_html_email(mock_smtp):
     Stubs out the SMTP server and checks that html email is sent correctly
     """
 
-    success = send_single_email(smtp=_email_config,
-                                from_addr=TEST_FROM_EMAIL,
-                                to_addr=TEST_TO_EMAIL,
-                                subject=TEST_SUBJECT,
-                                body=TEST_BODY,
-                                body_html=TEST_BODY_HTML)
-
-    assert success[0]
+    _send_one(smtp=_email_config,
+              from_addr=TEST_FROM_EMAIL,
+              to_addr=TEST_TO_EMAIL,
+              subject=TEST_SUBJECT,
+              body=TEST_BODY,
+              body_html=TEST_BODY_HTML)
 
     call_args = mock_smtp.return_value.sendmail.call_args
     kwargs = call_args[1]
@@ -149,14 +154,12 @@ def test_send_plain_text_email_with_mock_smtp_server(smtp_server):
     Use a local fake smtp server to test that plain text email is sent correctly
     """
 
-    success = send_single_email(
+    _send_one(
         smtp=_fake_email_config,
         from_addr=TEST_FROM_EMAIL,
         to_addr=TEST_TO_EMAIL,
         subject=TEST_SUBJECT,
         body=TEST_BODY)
-
-    assert success[0]
 
     msg = CustomMessageHandler.received_message[0]
 
@@ -172,15 +175,13 @@ def test_send_html_email_with_mock_smtp_server(smtp_server):
     Use a local fake smtp server to test that html email is sent correctly
     """
 
-    success = send_single_email(
+    _send_one(
         smtp=_fake_email_config,
         from_addr=TEST_FROM_EMAIL,
         to_addr=TEST_TO_EMAIL,
         subject=TEST_SUBJECT,
         body=TEST_BODY,
         body_html=TEST_BODY_HTML)
-
-    assert success[0]
 
     msg = CustomMessageHandler.received_message[0]
 
@@ -217,14 +218,12 @@ def test_send_seating_email_with_mock_smtp_server(smtp_server):
     text = templates.render_text(email.body, values)
     html = templates.render_html(subject, email.body, values)
 
-    success = send_single_email(smtp=_fake_email_config,
-                                from_addr=TEST_FROM_EMAIL,
-                                to_addr=TEST_TO_EMAIL,
-                                subject=subject,
-                                body=text,
-                                body_html=html)
-
-    assert success[0]
+    _send_one(smtp=_fake_email_config,
+              from_addr=TEST_FROM_EMAIL,
+              to_addr=TEST_TO_EMAIL,
+              subject=subject,
+              body=text,
+              body_html=html)
 
     msg = CustomMessageHandler.received_message[0]
 

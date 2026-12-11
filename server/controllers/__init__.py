@@ -122,7 +122,6 @@ class OfferingConverter(BaseConverter):
 auth_module = Blueprint('auth', 'auth', url_prefix='/')
 dev_login_module = Blueprint('dev_login', 'dev_login', url_prefix='/dev_login')
 health_module = Blueprint('health', 'health', url_prefix='/health')
-c1c_module = Blueprint('c1c', 'c1c', url_prefix='/c1c')
 
 import server.controllers.auth_controllers  # noqa
 import server.controllers.dev_login_controllers  # noqa
