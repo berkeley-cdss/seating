@@ -54,23 +54,5 @@
     {% endcall %}
     </div>
 
-    {% if edit_multiple %}
-    <div class="col-md-6 delist">
-      <h2 class="h5">Updated:</h2>
-      <ul class="list-unstyled">
-        {% for student in edited|sort %}
-        <li>{{ student }}</li>
-        {% endfor %}
-      </ul>
-    </div>
-    <div class="col-md-6 delist">
-      <h2 class="h5">Did not exist:</h2>
-      <ul class="list-unstyled">
-        {% for student in did_not_exist|sort %}
-        <li>{{ student }}</li>
-        {% endfor %}
-      </ul>
-    </div>
-    {% endif %}
 </div>
 {% endblock %}

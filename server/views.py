@@ -839,17 +839,19 @@ def delete_students(exam):
         if not form.use_all_emails.data:
             emails = [x for x in str_set_to_set(form.emails.data) if x]
             students = Student.query.filter(
-                Student.email.in_(emails) & (Student.exam_id == exam.id))
+                Student.email.in_(emails) & (Student.exam_id == exam.id)).all()
         else:
-            students = Student.query.filter_by(exam_id=exam.id)
+            emails = []
+            students = Student.query.filter_by(exam_id=exam.id).all()
         deleted = {student.email for student in students}
-        did_not_exist = set()
-        if not form.use_all_emails.data:
-            did_not_exist = set(emails) - deleted
-        students.delete(synchronize_session=False)
+        did_not_exist = set(emails) - deleted
+        # one by one rather than in a single DELETE, so that their seat assignments go with them
+        for student in students:
+            db.session.delete(student)
         db.session.commit()
         if not deleted and not did_not_exist:
-            abort(404, "No change has been made.")
+            flash("This exam has no students to delete." if form.use_all_emails.data
+                  else "Enter the emails of the students to delete.", 'warning')
     return render_template('delete_students.html',
                            exam=exam, form=form, deleted=deleted, did_not_exist=did_not_exist)
 
@@ -896,7 +898,6 @@ def export_students_as_csv(exam):
 def edit_student(exam_student):
     exam, student = exam_student
     form = EditStudentForm(room_list=exam.rooms)
-    edited, did_not_exist = set(), set()
     orig_wants_set = set(student.wants)
     orig_avoids_set = set(student.avoids)
     orig_room_wants_set = set(student.room_wants)
@@ -922,8 +923,7 @@ def edit_student(exam_student):
                 f"Want: {new_wants_set}\nAvoid: {new_avoids_set}\n"
                 f"Room Want: {new_room_wants_set}\nRoom Avoid: {new_room_avoids_set}", 'error')
             # the single- and multi-student edit pages share one template (edit_student.html is long gone)
-            return render_template('edit_students.html', exam=exam, form=form, edited=edited,
-                                   did_not_exist=did_not_exist, student=student)
+            return render_template('edit_students.html', exam=exam, form=form, student=student)
         student.wants = new_wants_set
         student.avoids = new_avoids_set
         student.room_wants = new_room_wants_set
@@ -942,65 +942,64 @@ def edit_student(exam_student):
     for field, errors in form.errors.items():
         for error in errors:
             flash("{}: {}".format(field, error), 'error')
-    return render_template('edit_students.html', exam=exam, form=form, edited=edited,
-                           did_not_exist=did_not_exist, student=student)
+    return render_template('edit_students.html', exam=exam, form=form, student=student)
 
 
 @bp.route('/<exam:exam>/students/edit', methods=['GET', 'POST'])
 def edit_students(exam):  # noqa: C901
     form = EditStudentsForm(room_list=exam.rooms)
-    edited, did_not_exist = set(), set()
     if form.validate_on_submit():
         if 'cancel' in request.form:
             return redirect(url_for('views.students', exam=exam))
+        new_wants_set = str_set_to_set(form.wants.data)
+        new_avoids_set = str_set_to_set(form.avoids.data)
+        new_room_wants_set = set(form.room_wants.data)
+        new_room_avoids_set = set(form.room_avoids.data)
+        # wants and avoids should not overlap
+        if not new_wants_set.isdisjoint(new_avoids_set) \
+                or not new_room_wants_set.isdisjoint(new_room_avoids_set):
+            flash(
+                "Wants and avoids should not overlap.\n"
+                f"Want: {new_wants_set}\nAvoid: {new_avoids_set}\n"
+                f"Room Want: {new_room_wants_set}\nRoom Avoid: {new_room_avoids_set}", 'error')
+            return render_template('edit_students.html', exam=exam, form=form, student=None)
         if not form.use_all_emails.data:
-            emails = list(str_set_to_set(form.emails.data))
+            emails = [x for x in str_set_to_set(form.emails.data) if x]
             students_query = Student.query.filter(
                 Student.email.in_(emails) & (Student.exam_id == exam.id))
         else:
+            emails = []
             students_query = Student.query.filter_by(exam_id=exam.id)
         students = students_query.options(joinedload(Student.assignment)).all()
         edited = {student.email for student in students}
-        did_not_exist = set()
-        if not form.use_all_emails.data:
-            did_not_exist = set(emails) - edited
+        did_not_exist = set(emails) - edited
         if not edited and not did_not_exist:
-            abort(404, "No change has been made.")
+            flash("This exam has no students to edit." if form.use_all_emails.data
+                  else "Enter the emails of the students to edit.", 'warning')
+            return render_template('edit_students.html', exam=exam, form=form, student=None)
         for student in students:
-            new_wants_set = str_set_to_set(form.wants.data)
-            new_avoids_set = str_set_to_set(form.avoids.data)
-            new_room_wants_set = set(form.room_wants.data)
-            new_room_avoids_set = set(form.room_avoids.data)
-            # wants and avoids should not overlap
-            if not new_wants_set.isdisjoint(new_avoids_set) \
-                    or not new_room_wants_set.isdisjoint(new_room_avoids_set):
-                flash(
-                    "Wants and avoids should not overlap.\n"
-                    f"Want: {new_wants_set}\nAvoid: {new_avoids_set}\n"
-                    f"Room Want: {new_room_wants_set}\nRoom Avoid: {new_room_avoids_set}", 'error')
-                return render_template('edit_students.html', exam=exam, form=form)
-            orig_wants_set = set(student.wants)
-            orig_avoids_set = set(student.avoids)
-            orig_room_wants_set = set(student.room_wants)
-            orig_room_avoids_set = set(student.room_avoids)
+            # if wants or avoids changed, delete original assignment
+            # we need to compare sets because order does not matter
+            if set(student.wants) != new_wants_set \
+                    or set(student.avoids) != new_avoids_set \
+                    or set(student.room_wants) != new_room_wants_set \
+                    or set(student.room_avoids) != new_room_avoids_set:
+                student.unassign()
             student.wants = new_wants_set
             student.avoids = new_avoids_set
             student.room_wants = new_room_wants_set
             student.room_avoids = new_room_avoids_set
-            # if wants or avoids changed, delete original assignment
-            # we need to compare sets because order does not matter
-            if orig_wants_set != new_wants_set \
-                    or orig_avoids_set != new_avoids_set \
-                    or orig_room_wants_set != new_room_wants_set \
-                    or orig_room_avoids_set != new_room_avoids_set:
-                if student.assignment:
-                    db.session.delete(student.assignment)
         db.session.commit()
+        if edited:
+            flash(f"Updated {len(edited)} students: {_some_of(edited)}", 'success')
+        if did_not_exist:
+            flash(f"No student has these emails: {_some_of(did_not_exist)}", 'warning')
+        # redirect, so that refreshing the page doesn't submit the edit again
+        return redirect(url_for('views.students', exam=exam))
     for field, errors in form.errors.items():
         for error in errors:
             flash("{}: {}".format(field, error), 'error')
-    return render_template('edit_students.html', exam=exam, form=form, edited=edited,
-                           did_not_exist=did_not_exist, student=None)
+    return render_template('edit_students.html', exam=exam, form=form, student=None)
 
 
 @bp.route('/<exam_student:exam_student>/delete', methods=['POST'])
