@@ -65,7 +65,7 @@ def test_database_from_before_migrations_keeps_its_data(migrations_app):
 
     assert schema_differences() == []
     assert sql('SELECT canvas_id, is_hidden FROM offerings') == [('101', False)]
-    assert sql('SELECT version_num FROM alembic_version') == [('0001_baseline',)]
+    assert sql('SELECT version_num FROM alembic_version') == [('0002_user_other_offerings',)]
 
 
 def test_missing_required_column_is_refused(migrations_app):
@@ -111,7 +111,7 @@ def test_resetdb_builds_the_database_again(migrations_app):
     result = runner.invoke(args=['initdb'])
     assert result.exit_code == 0, result.output
     assert schema_differences() == []
-    assert sql('SELECT version_num FROM alembic_version') == [('0001_baseline',)]
+    assert sql('SELECT version_num FROM alembic_version') == [('0002_user_other_offerings',)]
 
 
 def autogenerate(app, version_path):

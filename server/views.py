@@ -120,46 +120,50 @@ def offerings():
     """
     Path: /offerings
     Home page, which needs to be logged in to access.
-    After logging in, fetch and present a list of course offerings.
+    Lists the set-up course offerings the user is in, by the roles saved at sign-in (or at the last
+    import, which gets them again), so the page doesn't wait on Canvas.
     """
-    # Fetch all user course offerings from canvas
-    user = canvas_client.get_user(current_user.canvas_id)
-    staff_course_dics, student_course_dics, others, skipped = canvas_client.get_user_courses_categorized(
-        user)
-    # course and exam pages check the user's saved roles: update them too, so every course listed here opens
-    current_user.set_course_roles(staff_course_dics, student_course_dics)
-    db.session.commit()
-    # All fetched courses are converted to models
-    staff_offerings = [canvas_client.api_course_to_model(c) for c in staff_course_dics]
-    student_offerings = [canvas_client.api_course_to_model(c) for c in student_course_dics]
-    other_offerings = [canvas_client.api_course_to_model(c) for c in others]
-    # Check which offerings are already in the database
-    staff_offering_canvas_ids = set([o.canvas_id for o in staff_offerings])
-    student_offering_canvas_ids = set([o.canvas_id for o in student_offerings])
-    other_offering_canvas_ids = set([o.canvas_id for o in other_offerings])
-    wanted_offering_canvas_ids = staff_offering_canvas_ids | student_offering_canvas_ids | other_offering_canvas_ids
+    roles = {}
+    for role, canvas_ids in (('staff', current_user.staff_offerings), ('student', current_user.student_offerings),
+                             ('other', current_user.other_offerings)):
+        for canvas_id in canvas_ids:
+            roles.setdefault(canvas_id, role)
     existing_offerings = Offering.query.filter(
-        Offering.canvas_id.in_(wanted_offering_canvas_ids), Offering.is_hidden.is_(False)).all()
-    # Now split existing_offerings back to 3 lists
-    staff_offerings_existing = []
-    student_offerings_existing = []
-    other_offerings_existing = []
-    for o in existing_offerings:
-        if o.canvas_id in staff_offering_canvas_ids:
-            staff_offerings_existing.append(o)
-        elif o.canvas_id in student_offering_canvas_ids:
-            student_offerings_existing.append(o)
-        elif o.canvas_id in other_offering_canvas_ids:
-            other_offerings_existing.append(o)
-
-    if skipped:
-        flash("Skipped invalid courses from Canvas: " + str([s.__dict__ for s in skipped]), 'warning')
+        Offering.canvas_id.in_(list(roles)), Offering.is_hidden.is_(False)).all()
+    # newest first, then by name, as Canvas's courses were
+    existing_offerings.sort(key=lambda o: o.name)
+    existing_offerings.sort(key=lambda o: o.start_at_date, reverse=True)
+    staff_offerings_existing = [o for o in existing_offerings if roles[o.canvas_id] == 'staff']
+    student_offerings_existing = [o for o in existing_offerings if roles[o.canvas_id] == 'student']
+    other_offerings_existing = [o for o in existing_offerings if roles[o.canvas_id] == 'other']
 
     return render_template("select_offering.html",
                            title="Select a Course Offering",
                            staff_offerings_existing=staff_offerings_existing,
                            student_offerings_existing=student_offerings_existing,
                            other_offerings_existing=other_offerings_existing)
+
+
+def _refresh_course_roles():
+    """
+    Gets the user's courses from Canvas, and saves their roles in them, which the offerings page and the
+    course and exam pages go by. Returns their staff courses and the courses skipped as invalid, or None
+    after flashing why if Canvas failed.
+    """
+    try:
+        user = canvas_client.get_user(current_user.canvas_id)
+        staff_courses, student_courses, other_courses, skipped = canvas_client.get_user_courses_categorized(user)
+    except Exception as error:
+        if not canvas_client.is_canvas_failure(error):
+            raise
+        current_app.logger.warning("Couldn't get a user's courses from Canvas: %s", error)
+        flash("Couldn't get your courses from bCourses. Try again in a few minutes.", 'error')
+        return None
+    saved = (current_user.staff_offerings, current_user.student_offerings, current_user.other_offerings)
+    current_user.set_course_roles(staff_courses, student_courses, other_courses)
+    if (current_user.staff_offerings, current_user.student_offerings, current_user.other_offerings) != saved:
+        db.session.commit()
+    return staff_courses, skipped
 
 
 @bp.route('/offerings/new', methods=['GET', 'POST'])
@@ -170,9 +174,11 @@ def add_offerings():
     Path: /offerings/new
     Add new course offerings to the database.
     """
-    user = canvas_client.get_user(current_user.canvas_id)
-    staff_course_dics, _, _, skipped = canvas_client.get_user_courses_categorized(user)
-    staff_offerings = [canvas_client.api_course_to_model(o) for o in staff_course_dics]
+    courses = _refresh_course_roles()
+    if courses is None:
+        return redirect(url_for('views.offerings'))
+    staff_courses, skipped = courses
+    staff_offerings = [canvas_client.api_course_to_model(o) for o in staff_courses]
     staff_offerings_id_to_model = {o.canvas_id: o for o in staff_offerings}
     staff_offering_ids_wanted = list(staff_offerings_id_to_model.keys())
     # Hidden offerings can be imported again, which shows them again with their exams

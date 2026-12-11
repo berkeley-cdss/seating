@@ -39,11 +39,14 @@ class User(db.Model, UserMixin):
     canvas_id = db.Column(db.String(255), nullable=False, index=True, unique=True)
     staff_offerings = db.Column(StringSet, nullable=False)
     student_offerings = db.Column(StringSet, nullable=False)
+    # courses the user is in some other way (an observer, say), only listed on the offerings page
+    other_offerings = db.Column(StringSet, nullable=False, default=set, server_default='')
 
-    def set_course_roles(self, staff_courses, student_courses):
-        """Saves which courses the user teaches and takes, from their Canvas courses."""
+    def set_course_roles(self, staff_courses, student_courses, other_courses):
+        """Saves which courses the user teaches, takes and is otherwise in, from their Canvas courses."""
         self.staff_offerings = {str(c.id) for c in staff_courses}
         self.student_offerings = {str(c.id) for c in student_courses}
+        self.other_offerings = {str(c.id) for c in other_courses}
 
 
 class CanvasToken(db.Model):
