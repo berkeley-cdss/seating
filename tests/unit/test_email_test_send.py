@@ -155,6 +155,18 @@ def test_send_works_without_any_seated_student(staff, sent):
     assert _flashes(staff.get(f'{EXAM_URL}/students/')) == ['Failed to email students: jx@berkeley.edu']
 
 
+def test_single_student_send_says_who_could_not_be_emailed(staff, sent):
+    # without a seat, there's nothing to email them about
+    jimmy = _student('234567')
+    jimmy_id = jimmy.id
+    db.session.delete(jimmy.assignment)
+    db.session.commit()
+    response = _post(staff, f'{EXAM_URL}/students/{jimmy_id}/email/', submit='y')
+    assert response.status_code == 302
+    assert sent == []
+    assert _flashes(staff.get(f'{EXAM_URL}/students/')) == ['Failed to email students: jx@berkeley.edu']
+
+
 def test_real_send_requires_a_recipient(staff, sent):
     response = _post(staff, EMAIL_URL, submit='y', to_addr=None)
 
