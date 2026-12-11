@@ -1001,7 +1001,9 @@ def _assign_all(exam, reassign):
     except Exception:
         _flash_unexpected_error(action)
         return
-    if _commit_or_flash(action):
+    # a duplicate is a seat or student another request (a double click, another staff member) assigned
+    # meanwhile; the rollback keeps a reassignment's old seats too
+    if _commit_or_flash(action, *_bulk_assignment_clash(assignments, reassign)):
         flash(f"Successfully assigned {len(assignments)} students.", 'success')
 
 
@@ -1021,6 +1023,41 @@ def assign(exam):
     return render_template('assign.html', exam=exam, form=form)
 
 
+def _bulk_assignment_clash(assignments, reassign):
+    """
+    What _commit_or_flash needs to tell a failed commit of `assignments` that clashed with seats
+    another request (a double click, another staff member) gave out meanwhile.
+    """
+    if reassign:
+        # the rollback gave everyone their old seat back, so any of theirs would look like a clash: a
+        # broken constraint here can only be another request's seats, saved since the delete was read
+        return (lambda: True,
+                lambda _: "Seats were changed by another request at the same time, so nothing was saved: "
+                          "everyone keeps the seat they had. Check the students below, then reassign again.")
+    student_ids = [assignment.student.id for assignment in assignments]
+    seat_ids = [assignment.seat.id for assignment in assignments]
+    return (lambda: SeatAssignment.query.filter(
+                SeatAssignment.student_id.in_(student_ids) | SeatAssignment.seat_id.in_(seat_ids)).first(),
+            lambda _: "Seats were assigned by another request at the same time, so none of these were saved: "
+                      "check the students below, then assign again if any still need a seat.")
+
+
+def _single_assignment_clash(student_id, seat_id, old_seat_id):
+    """
+    After a failed commit, what another request saved that a student's new seat clashed with: someone
+    else in the seat, or the student given another seat. The rollback put back the student's old
+    seat, old_seat_id, which is no clash.
+    """
+    taken = SeatAssignment.query.filter(SeatAssignment.seat_id == seat_id,
+                                        SeatAssignment.student_id != student_id).first()
+    if taken:
+        return taken
+    elsewhere = SeatAssignment.query.filter(SeatAssignment.student_id == student_id)
+    if old_seat_id is not None:
+        elsewhere = elsewhere.filter(SeatAssignment.seat_id != old_seat_id)
+    return elsewhere.first()
+
+
 @bp.route('/<exam_student:exam_student>/assign/', methods=['GET', 'POST'])
 def assign_student(exam_student):
     form = AssignSingleForm()
@@ -1036,18 +1073,32 @@ def assign_student(exam_student):
                     flash(f"No assignment to delete for {student.name}.", 'warning')
                 return redirect(url_for('views.students', exam=exam))
             chosen_seat = Seat.query.filter_by(id=form.seat_id.data).first_or_404() if form.seat_id.data != "" else None
-            old_assignment = None
-            if student.assignment:
-                old_assignment = student.assignment
-            assignment = assign_single_student(exam, student, chosen_seat, ignore_restrictions=form.ignore_restrictions.data)
-            if old_assignment:
-                db.session.delete(old_assignment)
+            # read before a rollback expires them
+            name, student_id, students_url = student.name, student.id, url_for('views.students', exam=exam)
+            old_seat_id = student.assignment.seat_id if student.assignment else None
+            # the old seat goes first: a student has one assignment, and the new one is made with the student.
+            # (If another request has already deleted it, SQLAlchemy only warns; if that request gave them
+            # another seat, the commit below finds it.)
+            student.unassign()
+            db.session.flush()
+            # a seat picked for them is never the one they're moving out of
+            assignment = assign_single_student(exam, student, chosen_seat, ignore_restrictions=form.ignore_restrictions.data,
+                                               other_than=old_seat_id)
             db.session.add(assignment)
-            db.session.commit()
-            flash(f"Successfully assigned {student.name}.", 'success')
+            seat_id = assignment.seat.id
         except SeatAssignmentError as e:
+            _rollback_quietly()
             flash(str(e), 'error')
-        return redirect(url_for('views.students', exam=exam))
+            return redirect(url_for('views.students', exam=exam))
+        # a duplicate is the seat, or the student, given a seat by someone else since this page was loaded
+        if _commit_or_flash(
+                f"assign {name}",
+                lambda: _single_assignment_clash(student_id, seat_id, old_seat_id),
+                lambda clash: f"Couldn't assign {name}: " + (
+                    f"they were just given seat {clash.seat.display_name}." if clash.student_id == student_id
+                    else f"that seat was just given to {clash.student.name}.")):
+            flash(f"Successfully assigned {name}.", 'success')
+        return redirect(students_url)
     # The page draws every room with every seat's occupant, so load all of it up front
     # instead of one query per seat (assignment) plus one per occupied seat (student).
     rooms = Room.query.filter_by(exam_id=exam.id).options(

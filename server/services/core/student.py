@@ -1,13 +1,14 @@
 import re
 
 from markupsafe import Markup
+from sqlalchemy import inspect as sa_inspect
 
 from server.services.core.assign import get_preference_from_student, is_seat_valid_for_preference
 from server.services.csv import from_csv_safe
 from server.typings.enum import AssignmentImportStrategy, \
     MissingRowImportStrategy, NewRowImportStrategy, UpdatedRowImportStrategy
 from server.typings.exception import DataValidationError
-from server.models import Seat, SeatAssignment, Student
+from server.models import Seat, SeatAssignment, Student, db
 
 
 SPECIAL_HEADERS = ['email', 'name', 'bcourses id', 'canvas id', 'student id', 'emailed', 'seat id', 'assignment',
@@ -163,6 +164,27 @@ def is_room_attr(attr: str):
     return attr.startswith('room:') and attr not in SPECIAL_HEADERS
 
 
+def _give_seat(student, seat, emailed):
+    """
+    Seats the student in `seat`. A student who already has a saved assignment has that row moved to
+    the new seat: a new row would be inserted before the old one is deleted, and the database allows
+    each student one assignment.
+
+    The move is flushed at once (and rolled back with the import if it fails), so moves reach the
+    database in row order. A seat is only taken once it's free, so in that order no seat is ever
+    held twice; a flush of them all would send them in id order, which can put a student in a seat
+    before the student moving out of it has gone (B from seat 2 to 3, then A from 1 to 2).
+    """
+    assignment = student.assignment
+    if assignment is not None and sa_inspect(assignment).persistent:
+        assignment.seat = seat
+        assignment.emailed = emailed
+        # only this row: new students' assignments are saved with them
+        db.session.flush([assignment])
+    else:
+        student.assignment = SeatAssignment(seat=seat, emailed=emailed)
+
+
 def prepare_students(exam, headers, rows, *, config: StudentImportConfig = StudentImportConfig()):  # noqa: C901
     """
     Prepare a list of students from the spreadsheet data, for the given exam.
@@ -268,11 +290,13 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
             setattr(student, field, value)
         emailed = row.pop('emailed', 'false')
 
-        # revalidate existing assignments
+        # revalidate existing assignments: a seat that no longer fits is taken away below, unless the
+        # row gives the student another one
         new_preference = get_preference_from_student(student)
-        if config.revalidate_existing_assignments:
-            if student.assignment and not is_seat_valid_for_preference(student.assignment.seat, new_preference):
-                student.assignment = None
+        unseat_from = None
+        if config.revalidate_existing_assignments and student.assignment \
+                and not is_seat_valid_for_preference(student.assignment.seat, new_preference):
+            unseat_from = student.assignment.seat
 
         # some rows have already have a prev seat, or have seat assignment specified, try use that if that is valid
         # try to match id first, then match name
@@ -286,7 +310,7 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
                         and (ignore_restrictions_for_new or is_seat_valid_for_preference(seat, new_preference)) \
                         and seat_id not in new_assignment_ids:
                     new_assignment_ids.add(seat_id)
-                    student.assignment = SeatAssignment(seat=seat, emailed=emailed == 'true')
+                    _give_seat(student, seat, emailed == 'true')
             else:
                 room_name = row.pop('session name', row.pop('room name', None))
                 seat_name = row.pop('seat name', None)
@@ -302,8 +326,18 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
                                 and (ignore_restrictions_for_new or is_seat_valid_for_preference(seat, new_preference))\
                                 and seat.id not in new_assignment_ids:
                             new_assignment_ids.add(seat.id)
-                            student.assignment = SeatAssignment(seat=seat, emailed=emailed == 'true')
+                            _give_seat(student, seat, emailed == 'true')
                             break
+        if unseat_from is not None and student.assignment.seat is unseat_from:
+            old = student.assignment
+            student.unassign()
+            # deleted now, not at the commit: a later row for the same student may give them another
+            # seat, whose row a flush would insert before deleting this one
+            if old in db.session.deleted:
+                # with the student, whose changes still name the deleted row until they're saved too
+                db.session.flush([old, student])
+                # the seat still points at the deleted row: read it again, now free
+                db.session.expire(unseat_from, ['assignment'])
 
         matcher.add(student)
         if not matcher.first_listing(student):
