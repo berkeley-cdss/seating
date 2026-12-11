@@ -8,10 +8,10 @@ seat_assignments' primary key is (student_id, seat_id), which let two requests (
 "Assign", or two staff at once) give one seat to two students, or one student two seats. Its
 indexes on seat_id and student_id become unique.
 
-A database may already hold such duplicates. The upgrade goes through the assignments, those students
-were emailed about first, then by student id and seat id, keeping each one whose student and seat
-aren't already kept; it deletes the rest and logs how many, so the students left without a seat can
-be assigned again.
+A database may already hold such duplicates. The upgrade keeps as many students seated as it can: every
+assignment that clashes with none, then as many as possible of those students were emailed about
+(which it never gives up for one they weren't), then as many as possible of the rest. It deletes the
+others and logs how many, so the students left without a seat can be assigned again.
 """
 import logging
 
@@ -40,23 +40,54 @@ def _lock():
         op.execute('LOCK TABLE seat_assignments IN SHARE ROW EXCLUSIVE MODE')
 
 
+def _match(rows, students, seats):
+    """
+    A largest set of `rows` (student_id, seat_id) with no student and no seat twice, leaving out the
+    students and seats in `students` and `seats`. By augmenting paths (Kuhn's algorithm), so a row is
+    only ever given up for two that seat more students; students and seats in id order, so it's the
+    same each time.
+    """
+    options = {}
+    for student_id, seat_id in sorted(rows):
+        if student_id not in students and seat_id not in seats:
+            options.setdefault(student_id, []).append(seat_id)
+    holder = {}  # seat -> student
+
+    def seat(student_id, tried):
+        for seat_id in options[student_id]:
+            if seat_id in tried:
+                continue
+            tried.add(seat_id)
+            if seat_id not in holder or seat(holder[seat_id], tried):
+                holder[seat_id] = student_id
+                return True
+        return False
+
+    for student_id in options:
+        seat(student_id, set())
+    return {(student_id, seat_id) for seat_id, student_id in holder.items()}
+
+
 def _delete_duplicates():
     """Deletes assignments until each seat and each student has at most one, and returns how many."""
     bind = op.get_bind()
     table = sa.table('seat_assignments', sa.column('student_id'), sa.column('seat_id'), sa.column('emailed'))
-    # emailed ones first: a student told about a seat keeps it, rather than one they never heard of
-    rows = [(row.student_id, row.seat_id) for row in bind.execute(
-        sa.select(table.c.student_id, table.c.seat_id)
-        .order_by(table.c.emailed.desc(), table.c.student_id, table.c.seat_id))]
-    # in one pass, so a row is only deleted for a row that is kept: two passes (one per seat, then
-    # one per student) could drop a seat's only other student for a row the second pass then deletes
-    keep, seats, students = set(), set(), set()
-    for student_id, seat_id in rows:
-        if student_id not in students and seat_id not in seats:
-            keep.add((student_id, seat_id))
-            students.add(student_id)
-            seats.add(seat_id)
-    deleted = [(student_id, seat_id) for student_id, seat_id in rows if (student_id, seat_id) not in keep]
+    rows = [(row.student_id, row.seat_id, bool(row.emailed)) for row in bind.execute(
+        sa.select(table.c.student_id, table.c.seat_id, table.c.emailed))]
+    seats_of, students_of = {}, {}
+    for student_id, seat_id, _ in rows:
+        seats_of.setdefault(student_id, set()).add(seat_id)
+        students_of.setdefault(seat_id, set()).add(student_id)
+    # almost every row clashes with none: keep those, and match only the rest
+    keep = {(student_id, seat_id) for student_id, seat_id, _ in rows
+            if len(seats_of[student_id]) == 1 and len(students_of[seat_id]) == 1}
+    clashing = [row for row in rows if row[:2] not in keep]
+    # a student told about a seat keeps it, rather than one they never heard of
+    emailed = _match([row[:2] for row in clashing if row[2]], set(), set())
+    keep |= emailed
+    keep |= _match([row[:2] for row in clashing if not row[2]],
+                   {student_id for student_id, _ in emailed}, {seat_id for _, seat_id in emailed})
+    deleted = [(student_id, seat_id) for student_id, seat_id, _ in rows if (student_id, seat_id) not in keep]
     for student_id, seat_id in deleted:
         bind.execute(table.delete().where(table.c.student_id == student_id, table.c.seat_id == seat_id))
     return len(deleted)

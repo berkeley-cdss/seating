@@ -206,6 +206,30 @@ def test_unique_seat_assignments_keeps_a_seat_whose_other_student_moves_on(migra
     assert sql('SELECT student_id, seat_id FROM seat_assignments ORDER BY student_id') == [(1, 1), (2, 2)]
 
 
+@pytest.mark.parametrize('rows, kept', [
+    # keeping the first row, (1, 1), would leave student 2 without a seat
+    ([(1, 1), (1, 2), (2, 1)], [(1, 2), (2, 1)]),
+    # a chain, where only moving every student off their lowest seat seats them all
+    ([(1, 1), (1, 2), (2, 2), (2, 3), (3, 1)], [(1, 2), (2, 3), (3, 1)]),
+])
+def test_unique_seat_assignments_seats_as_many_students_as_it_can(migrations_app, rows, kept):
+    upgrade(revision='0001_baseline')
+    sql("INSERT INTO offerings (id, canvas_id, name, code, start_at) VALUES (1, '101', 'CS 1', 'CS1', '2026')")
+    sql("INSERT INTO exams (id, offering_canvas_id, name, display_name, is_active) VALUES (1, '101', 'mt', 'MT', 1)")
+    sql("INSERT INTO rooms (id, exam_id, name, display_name) VALUES (1, 1, 'r', 'R')")
+    for n in (1, 2, 3):
+        sql("INSERT INTO seats (id, room_id, fixed, name, attributes) VALUES (:n, 1, 1, :name, '')", n=n, name=f'A{n}')
+        sql("INSERT INTO students (id, exam_id, canvas_id, email, name, wants, avoids, room_wants, room_avoids) "
+            "VALUES (:n, 1, :n, 'x@y.edu', 'X', '', '', '', '')", n=n)
+    for student, seat in rows:
+        sql('INSERT INTO seat_assignments (student_id, seat_id, emailed) VALUES (:student, :seat, 0)',
+            student=student, seat=seat)
+
+    upgrade()
+
+    assert sql('SELECT student_id, seat_id FROM seat_assignments ORDER BY student_id') == kept
+
+
 def test_unique_seat_assignments_keeps_the_seat_a_student_was_emailed_about(migrations_app):
     upgrade(revision='0001_baseline')
     sql("INSERT INTO offerings (id, canvas_id, name, code, start_at) VALUES (1, '101', 'CS 1', 'CS1', '2026')")
