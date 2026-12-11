@@ -230,6 +230,7 @@ class Room(db.Model):
     exam_id = db.Column(db.ForeignKey('exams.id', ondelete='CASCADE'), index=True, nullable=False)
     name = db.Column(db.String(255), nullable=False, index=True)
     display_name = db.Column(db.String(255), nullable=False)
+    # the wall-clock (Pacific) time staff entered, despite its trailing Z: see server/utils/date.py
     start_at = db.Column(db.String(255))
     duration_minutes = db.Column(db.Integer)
 
