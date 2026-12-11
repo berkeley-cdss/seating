@@ -178,10 +178,18 @@ def _give_seat(student, seat, emailed):
     Seats the student in `seat`. A student who already has a saved assignment has that row moved to
     the new seat: a new row would be inserted before the old one is deleted, and the database allows
     each student one assignment.
+
+    The move is flushed at once (and rolled back with the import if it fails), so moves reach the
+    database in row order. A seat is only taken once it's free, so in that order no seat is ever
+    held twice; a flush of them all would send them in id order, which can put a student in a seat
+    before the student moving out of it has gone (B from seat 2 to 3, then A from 1 to 2).
     """
-    if student.assignment is not None and sa_inspect(student.assignment).persistent:
-        student.assignment.seat = seat
-        student.assignment.emailed = emailed
+    assignment = student.assignment
+    if assignment is not None and sa_inspect(assignment).persistent:
+        assignment.seat = seat
+        assignment.emailed = emailed
+        # only this row: new students' assignments are saved with them
+        db.session.flush([assignment])
     else:
         student.assignment = SeatAssignment(seat=seat, emailed=emailed)
 

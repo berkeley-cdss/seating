@@ -66,9 +66,16 @@ def _set_unique(unique):
         if existing.get(name) == unique:
             # e.g. a database that create_all built from the current models
             continue
-        if name in existing:
-            op.drop_index(name, table_name='seat_assignments')
+        if name not in existing:
+            op.create_index(name, 'seat_assignments', [column], unique=unique)
+            continue
+        # MySQL won't drop the only index on a foreign key's column, so a stand-in covers it while
+        # the index is made again
+        stand_in = f'{name}_tmp'
+        op.create_index(stand_in, 'seat_assignments', [column], unique=unique)
+        op.drop_index(name, table_name='seat_assignments')
         op.create_index(name, 'seat_assignments', [column], unique=unique)
+        op.drop_index(stand_in, table_name='seat_assignments')
 
 
 def upgrade():

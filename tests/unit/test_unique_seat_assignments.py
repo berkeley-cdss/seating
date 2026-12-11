@@ -114,3 +114,78 @@ def test_assign_single_student_still_refuses_a_taken_seat(exam, seated):
     other = db.session.get(Student, next(s.id for s in exam.students if not s.assignment))
     with pytest.raises(Exception, match='Seat override failed'):
         assign_single_student(exam, other, seated.assignment.seat)
+
+
+@pytest.mark.parametrize('order', ['lower id first', 'higher id first'])
+def test_importing_a_chain_of_moves_saves_them(exam, order):
+    """B moves on from seat 2, then A takes seat 2: saved in that order, not in id order, so seat 2 is
+    never held twice."""
+    for student in exam.students:
+        student.unassign()
+    db.session.flush()
+    a, b = sorted(exam.students, key=lambda student: student.id)[:2]
+    if order == 'higher id first':
+        a, b = b, a
+    seat1, seat2, seat3 = exam.unassigned_seats[:3]
+    for student, seat in [(a, seat1), (b, seat2)]:
+        student.wants, student.avoids, student.room_wants, student.room_avoids = set(), set(), set(), set()
+        student.assignment = SeatAssignment(seat=seat)
+    db.session.commit()
+
+    rows = [{'canvas id': student.canvas_id, 'email': student.email, 'name': student.name, 'seat id': str(seat.id)}
+            for student, seat in [(b, seat3), (a, seat2)]]
+    _, updated, invalid, _ = prepare_students(exam, ['canvas id', 'email', 'name', 'seat id'], rows)
+    assert not invalid
+    db.session.add_all(updated)
+    db.session.commit()
+
+    assert [row.seat_id for row in rows_of(a.id)] == [seat2.id]
+    assert [row.seat_id for row in rows_of(b.id)] == [seat3.id]
+
+
+def test_a_seated_student_whose_new_seat_was_taken_meanwhile_is_told_who_took_it(exam, seated, login_as, monkeypatch):
+    """The rollback gives the student their old seat back, which mustn't be taken for the clash."""
+    others = [student for student in exam.students if not student.assignment]
+    taker, new_seat = others[0], free_seat(exam)
+    taker.assignment = SeatAssignment(seat=new_seat)
+    db.session.commit()
+    old_seat_id, new_seat_id, taker_name = seated.assignment.seat_id, new_seat.id, taker.name
+    monkeypatch.setattr(server.views, 'assign_single_student',
+                        lambda exam, student, seat, ignore_restrictions: SeatAssignment(
+                            student=student, seat=db.session.get(Seat, new_seat_id)))
+    client = login_as(1)
+
+    client.post(f'{EXAM_URL}/students/{seated.id}/assign/', data={'seat_id': '', 'submit': 'y'})
+
+    assert flashes(client)[-1].endswith(f"that seat was just given to {taker_name}.")
+    assert [row.seat_id for row in rows_of(seated.id)] == [old_seat_id]
+
+
+def test_assigning_everyone_when_another_request_got_there_first_says_so(exam, seated, login_as, monkeypatch):
+    # as a double-clicked "Assign" does: the seats this request picked were given out by the first click
+    taken_seat_id = seated.assignment.seat_id
+    other_id = next(student.id for student in exam.students if not student.assignment)
+    monkeypatch.setattr(server.views, 'assign_students', lambda exam: [SeatAssignment(
+        student=db.session.get(Student, other_id), seat=db.session.get(Seat, taken_seat_id))])
+    client = login_as(1)
+
+    response = client.post(f'{EXAM_URL}/students/assign/', data={'submit': 'y'})
+
+    assert response.status_code == 302
+    assert flashes(client)[-1].startswith('Seats were assigned by another request at the same time')
+    assert rows_of(other_id) == []
+
+
+def test_a_students_own_old_seat_is_no_clash(exam, seated):
+    """A commit that failed for some other reason (say the new seat was deleted meanwhile) leaves only the
+    student's old seat, put back by the rollback: that's an unexpected error, not a duplicate."""
+    from server.views import _single_assignment_clash
+    old_seat_id = seated.assignment.seat_id
+    assert _single_assignment_clash(seated.id, free_seat(exam).id, old_seat_id) is None
+    # but another seat of theirs is
+    other_seat = free_seat(exam)
+    seated.unassign()
+    db.session.flush()
+    seated.assignment = SeatAssignment(seat=other_seat)
+    db.session.commit()
+    assert _single_assignment_clash(seated.id, free_seat(exam).id, old_seat_id).seat_id == other_seat.id
