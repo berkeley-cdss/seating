@@ -1015,18 +1015,28 @@ def assign_student(exam_student):
                     flash(f"No assignment to delete for {student.name}.", 'warning')
                 return redirect(url_for('views.students', exam=exam))
             chosen_seat = Seat.query.filter_by(id=form.seat_id.data).first_or_404() if form.seat_id.data != "" else None
-            old_assignment = None
-            if student.assignment:
-                old_assignment = student.assignment
+            # read before a rollback expires them
+            name, student_id, students_url = student.name, student.id, url_for('views.students', exam=exam)
+            # the old seat goes first: a student has one assignment, and the new one is made with the student
+            student.unassign()
+            db.session.flush()
             assignment = assign_single_student(exam, student, chosen_seat, ignore_restrictions=form.ignore_restrictions.data)
-            if old_assignment:
-                db.session.delete(old_assignment)
             db.session.add(assignment)
-            db.session.commit()
-            flash(f"Successfully assigned {student.name}.", 'success')
+            seat_id = assignment.seat.id
         except SeatAssignmentError as e:
+            _rollback_quietly()
             flash(str(e), 'error')
-        return redirect(url_for('views.students', exam=exam))
+            return redirect(url_for('views.students', exam=exam))
+        # a duplicate is the seat, or the student, given a seat by someone else since this page was loaded
+        if _commit_or_flash(
+                f"assign {name}",
+                lambda: SeatAssignment.query.filter(
+                    (SeatAssignment.seat_id == seat_id) | (SeatAssignment.student_id == student_id)).first(),
+                lambda clash: f"Couldn't assign {name}: " + (
+                    f"they were just given seat {clash.seat.display_name}." if clash.student_id == student_id
+                    else f"that seat was just given to {clash.student.name}.")):
+            flash(f"Successfully assigned {name}.", 'success')
+        return redirect(students_url)
     # The page draws every room with every seat's occupant, so load all of it up front
     # instead of one query per seat (assignment) plus one per occupied seat (student).
     rooms = Room.query.filter_by(exam_id=exam.id).options(

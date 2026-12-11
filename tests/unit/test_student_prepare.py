@@ -435,6 +435,13 @@ def test_update_student_assignment_default_config_with_room_and_seat_name_for_mo
     assert not updated_students[0].assignment.emailed
 
 
+def _reseat(student, seat, emailed=False):
+    """Moves a student to `seat`: the old assignment is deleted first, as a student has only one."""
+    student.unassign()
+    db.session.flush()
+    student.assignment = SeatAssignment(seat=seat, emailed=emailed)
+
+
 def test_update_student_assignment_ignore(seeded_db, exam169):
     headers = ['email', 'name', 'canvas id', 'room name', 'seat name']
     first_student = exam169.students[0]
@@ -445,7 +452,7 @@ def test_update_student_assignment_ignore(seeded_db, exam169):
     some_seats = exam169.unassigned_seats
     first_seat = some_seats[0]
     second_seat = some_seats[1]
-    first_student.assignment = SeatAssignment(seat=first_seat, emailed=True)
+    _reseat(first_student, first_seat, emailed=True)
     seeded_db.session.commit()
     first_student_canvas_id = first_student.canvas_id
     that_student = db.session.get(Student, first_student.id)
@@ -519,7 +526,7 @@ def test_update_student_assignment_force_invalid_seat(seeded_db, exam169):
 def test_revalidate_existing_assignments_to_weed_out_existing_conflicts(seeded_db, exam169):
     first_student = exam169.students[0]
     first_seat = exam169.unassigned_seats[0]
-    first_student.assignment = SeatAssignment(seat=first_seat)
+    _reseat(first_student, first_seat)
     first_student.room_avoids = {str(first_seat.room.id)}
     seeded_db.session.commit()
     first_student_canvas_id = first_student.canvas_id
@@ -543,7 +550,7 @@ def test_revalidate_existing_assignments_to_weed_out_existing_conflicts(seeded_d
 def test_revalidate_existing_assignments_while_changing_prefs(seeded_db, exam169):
     first_student = exam169.students[0]
     first_seat = exam169.unassigned_seats[0]
-    first_student.assignment = SeatAssignment(seat=first_seat)
+    _reseat(first_student, first_seat)
     seeded_db.session.commit()
     headers = ['email', 'name', 'canvas id', room_id_to_attr(first_seat.room.id)]
     first_student_canvas_id = exam169.students[0].canvas_id
@@ -565,7 +572,7 @@ def test_revalidate_existing_assignments_while_changing_prefs(seeded_db, exam169
 def test_no_revalidate_existing_assignments_while_giving_conflicting_prefs(seeded_db, exam169):
     first_student = exam169.students[0]
     first_seat = exam169.unassigned_seats[0]
-    first_student.assignment = SeatAssignment(seat=first_seat)
+    _reseat(first_student, first_seat)
     seeded_db.session.commit()
     headers = ['email', 'name', 'canvas id', room_id_to_attr(first_seat.room.id)]
     first_student_canvas_id = exam169.students[0].canvas_id

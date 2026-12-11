@@ -1,6 +1,7 @@
 import re
 
 from markupsafe import Markup
+from sqlalchemy import inspect as sa_inspect
 
 from server.services.core.assign import get_preference_from_student, is_seat_valid_for_preference
 from server.services.csv import from_csv_safe
@@ -172,6 +173,19 @@ def is_room_attr(attr: str):
     return attr.startswith('room:') and attr not in SPECIAL_HEADERS
 
 
+def _give_seat(student, seat, emailed):
+    """
+    Seats the student in `seat`. A student who already has a saved assignment has that row moved to
+    the new seat: a new row would be inserted before the old one is deleted, and the database allows
+    each student one assignment.
+    """
+    if student.assignment is not None and sa_inspect(student.assignment).persistent:
+        student.assignment.seat = seat
+        student.assignment.emailed = emailed
+    else:
+        student.assignment = SeatAssignment(seat=seat, emailed=emailed)
+
+
 def prepare_students(exam, headers, rows, *, config: StudentImportConfig = StudentImportConfig()):  # noqa: C901
     """
     Prepare a list of students from the spreadsheet data, for the given exam.
@@ -277,11 +291,13 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
             setattr(student, field, value)
         emailed = row.pop('emailed', 'false')
 
-        # revalidate existing assignments
+        # revalidate existing assignments: a seat that no longer fits is taken away below, unless the
+        # row gives the student another one
         new_preference = get_preference_from_student(student)
-        if config.revalidate_existing_assignments:
-            if student.assignment and not is_seat_valid_for_preference(student.assignment.seat, new_preference):
-                student.assignment = None
+        unseat_from = None
+        if config.revalidate_existing_assignments and student.assignment \
+                and not is_seat_valid_for_preference(student.assignment.seat, new_preference):
+            unseat_from = student.assignment.seat
 
         # some rows have already have a prev seat, or have seat assignment specified, try use that if that is valid
         # try to match id first, then match name
@@ -295,7 +311,7 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
                         and (ignore_restrictions_for_new or is_seat_valid_for_preference(seat, new_preference)) \
                         and seat_id not in new_assignment_ids:
                     new_assignment_ids.add(seat_id)
-                    student.assignment = SeatAssignment(seat=seat, emailed=emailed == 'true')
+                    _give_seat(student, seat, emailed == 'true')
             else:
                 room_name = row.pop('session name', row.pop('room name', None))
                 seat_name = row.pop('seat name', None)
@@ -311,8 +327,10 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
                                 and (ignore_restrictions_for_new or is_seat_valid_for_preference(seat, new_preference))\
                                 and seat.id not in new_assignment_ids:
                             new_assignment_ids.add(seat.id)
-                            student.assignment = SeatAssignment(seat=seat, emailed=emailed == 'true')
+                            _give_seat(student, seat, emailed == 'true')
                             break
+        if unseat_from is not None and student.assignment.seat is unseat_from:
+            student.unassign()
 
         matcher.add(student)
         if not matcher.first_listing(student):

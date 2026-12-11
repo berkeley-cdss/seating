@@ -5,7 +5,7 @@ import re
 
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import PrimaryKeyConstraint, types
+from sqlalchemy import PrimaryKeyConstraint, types, inspect as sa_inspect
 from sqlalchemy.orm import backref, contains_eager, joinedload
 from sqlalchemy import UniqueConstraint, desc, false, text
 from sqlalchemy.ext.associationproxy import association_proxy
@@ -326,6 +326,20 @@ class Student(db.Model):
     assignment = db.relationship('SeatAssignment', uselist=False, cascade='all, delete-orphan',
                                  backref=backref('student', uselist=False, single_parent=True))
 
+    def unassign(self):
+        """
+        Takes away the student's seat, if they have one. Does not commit.
+
+        To give them another seat, flush first: a flush inserts new rows before it deletes old ones,
+        and the database allows each student one assignment.
+        """
+        old = self.assignment
+        if old is None:
+            return
+        self.assignment = None
+        if sa_inspect(old).persistent:
+            db.session.delete(old)
+
     @property
     def first_name(self):
         return self.name.rsplit(',', 1)[-1].strip().title()
@@ -359,8 +373,10 @@ class SeatAssignment(db.Model):
     __table_args__ = (
         PrimaryKeyConstraint('student_id', 'seat_id'),
     )
-    student_id = db.Column(db.ForeignKey('students.id', ondelete='CASCADE'), index=True, nullable=False)
-    seat_id = db.Column(db.ForeignKey('seats.id', ondelete='CASCADE'), index=True, nullable=False)
+    # unique: a student has one seat, and a seat one student (Student.assignment and Seat.assignment
+    # are single). The primary key alone would let two requests seat two students in the same seat.
+    student_id = db.Column(db.ForeignKey('students.id', ondelete='CASCADE'), index=True, unique=True, nullable=False)
+    seat_id = db.Column(db.ForeignKey('seats.id', ondelete='CASCADE'), index=True, unique=True, nullable=False)
     emailed = db.Column(db.Boolean, default=False, index=True, nullable=False)
 
 

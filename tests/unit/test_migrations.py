@@ -65,7 +65,7 @@ def test_database_from_before_migrations_keeps_its_data(migrations_app):
 
     assert schema_differences() == []
     assert sql('SELECT canvas_id, is_hidden FROM offerings') == [('101', False)]
-    assert sql('SELECT version_num FROM alembic_version') == [('0001_baseline',)]
+    assert sql('SELECT version_num FROM alembic_version') == [('0002_unique_seat_assignments',)]
 
 
 def test_missing_required_column_is_refused(migrations_app):
@@ -111,7 +111,7 @@ def test_resetdb_builds_the_database_again(migrations_app):
     result = runner.invoke(args=['initdb'])
     assert result.exit_code == 0, result.output
     assert schema_differences() == []
-    assert sql('SELECT version_num FROM alembic_version') == [('0001_baseline',)]
+    assert sql('SELECT version_num FROM alembic_version') == [('0002_unique_seat_assignments',)]
 
 
 def autogenerate(app, version_path):
@@ -151,3 +151,52 @@ def test_offline_upgrade_writes_the_sql_for_every_table(migrations_app, capsys):
     for table in ('offerings', 'users', 'canvas_tokens', 'exams', 'rooms', 'students', 'seats', 'seat_assignments'):
         assert f'CREATE TABLE {table} ' in printed
     assert tables() == set()
+
+
+def seat_assignment_indexes():
+    return {index['name']: bool(index['unique']) for index in sa.inspect(db.engine).get_indexes('seat_assignments')
+            if index['column_names'] != ['emailed']}
+
+
+def test_unique_seat_assignments_drops_duplicates_and_refuses_new_ones(migrations_app):
+    """Two students in one seat, or one student in two seats, were possible before 0002: the upgrade
+    keeps one of each, and the database refuses them from then on."""
+    upgrade(revision='0001_baseline')
+    sql("INSERT INTO offerings (id, canvas_id, name, code, start_at) VALUES (1, '101', 'CS 1', 'CS1', '2026')")
+    sql("INSERT INTO exams (id, offering_canvas_id, name, display_name, is_active) VALUES (1, '101', 'mt', 'MT', 1)")
+    sql("INSERT INTO rooms (id, exam_id, name, display_name) VALUES (1, 1, 'r', 'R')")
+    for seat in (1, 2, 3, 4):
+        sql("INSERT INTO seats (id, room_id, fixed, name, attributes) VALUES (:id, 1, 1, :name, '')",
+            id=seat, name=f'A{seat}')
+    for student in (1, 2, 3, 4):
+        sql("INSERT INTO students (id, exam_id, canvas_id, email, name, wants, avoids, room_wants, room_avoids) "
+            "VALUES (:id, 1, :id, 'x@y.edu', 'X', '', '', '', '')", id=student)
+    # seat 1 has students 1 and 2; student 3 has seats 2 and 3; student 4 has seat 4 alone
+    for student, seat in [(1, 1), (2, 1), (3, 2), (3, 3), (4, 4)]:
+        sql('INSERT INTO seat_assignments (student_id, seat_id, emailed) VALUES (:student, :seat, 0)',
+            student=student, seat=seat)
+
+    upgrade()
+
+    assert sql('SELECT student_id, seat_id FROM seat_assignments ORDER BY student_id') == [(1, 1), (3, 2), (4, 4)]
+    assert schema_differences() == []
+    with pytest.raises(sa.exc.IntegrityError):
+        sql('INSERT INTO seat_assignments (student_id, seat_id, emailed) VALUES (2, 1, 0)')
+    with pytest.raises(sa.exc.IntegrityError):
+        sql('INSERT INTO seat_assignments (student_id, seat_id, emailed) VALUES (1, 3, 0)')
+
+
+def test_unique_seat_assignments_downgrades_to_plain_indexes(migrations_app):
+    upgrade()
+    assert seat_assignment_indexes() == {'ix_seat_assignments_seat_id': True, 'ix_seat_assignments_student_id': True}
+
+    downgrade(revision='0001_baseline')
+
+    assert seat_assignment_indexes() == {'ix_seat_assignments_seat_id': False, 'ix_seat_assignments_student_id': False}
+
+
+def test_offline_upgrade_writes_the_unique_seat_assignment_indexes(migrations_app, capsys):
+    upgrade(sql=True)
+    printed = capsys.readouterr().out
+    assert 'CREATE UNIQUE INDEX ix_seat_assignments_seat_id' in printed
+    assert 'CREATE UNIQUE INDEX ix_seat_assignments_student_id' in printed
