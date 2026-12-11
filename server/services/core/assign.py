@@ -18,13 +18,7 @@ class Preference:
     def __eq__(self, other):
         return (self.wants, self.avoids, self.room_wants, self.room_avoids) == (other.wants, other.avoids, other.room_wants, other.room_avoids)  # noqa
 
-    def __ne__(self, other):
-        return not (self == other)
-
     def __repr__(self):
-        return f'Preference(wants={self.wants}, avoids={self.avoids}, room_wants={self.room_wants}, room_avoids={self.room_avoids})'  # noqa
-
-    def __str__(self):
         return f'Preference(wants={self.wants}, avoids={self.avoids}, room_wants={self.room_wants}, room_avoids={self.room_avoids})'  # noqa
 
 
@@ -79,7 +73,7 @@ def assign_students(exam):
      d. Remove the seat from *all* seat sets it belongs to so it can't be assigned again.
     """
     # These two properties each run a single query that also loads the assignment
-    # (or lack of one) for every row. Do not iterate `exam.students` / `exam.seats`
+    # (or lack of one) for every row. Do not iterate `exam.students` / each room's seats
     # and check `.assignment` here: that is one query per student and per seat.
     students = set(exam.unassigned_students)
     all_seats = set(exam.unassigned_seats)

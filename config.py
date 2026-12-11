@@ -44,7 +44,6 @@ class ConfigBase(object):
         getenv = self.getenv
         self.SERVER_BASE_URL = getenv('SERVER_BASE_URL', "http://localhost:5000/")
         self.WIKI_BASE_URL = getenv('WIKI_BASE_URL', "https://github.com/berkeley-eecs/seating/wiki/")
-        self.LOCAL_TIMEZONE = getenv('TIMEZONE', 'US/Pacific')
 
         # Coogle Service Account Cred setup
         self.GCP_SA_CRED_TYPE = getenv('GCP_SA_CRED_TYPE', GcpSaCredType.FILE.value)
@@ -58,9 +57,7 @@ class ConfigBase(object):
         self.CANVAS_CLIENT_ID = getenv('CANVAS_CLIENT_ID')
         self.CANVAS_CLIENT_SECRET = getenv('CANVAS_CLIENT_SECRET')
 
-        # Stub Setup, allow
         self.MOCK_CANVAS = getenv('MOCK_CANVAS', 'false').lower() == 'true'
-        self.SEND_EMAIL = getenv('SEND_EMAIL', 'off').lower()
 
         # Email setup.
         self.EMAIL_SERVER = getenv('EMAIL_SERVER', optional=True)
@@ -79,8 +76,6 @@ class ConfigBase(object):
 
         # Master room sheet
         self.MASTER_ROOM_SHEET_URL = getenv('MASTER_ROOM_SHEET_URL', optional=True)
-
-        self.PHOTO_DIRECTORY = getenv('PHOTO_DIRECTORY', "unset")
 
         # How long a Canvas sign-in is trusted, in seconds, before the user must sign in again
         sign_in_max_age = getenv('SIGN_IN_MAX_AGE', optional=True)
