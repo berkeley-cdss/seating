@@ -8,9 +8,10 @@ seat_assignments' primary key is (student_id, seat_id), which let two requests (
 "Assign", or two staff at once) give one seat to two students, or one student two seats. Its
 indexes on seat_id and student_id become unique.
 
-A database may already hold such duplicates. The upgrade goes through the assignments by student id,
-then seat id, keeping each one whose student and seat aren't already kept; it deletes the rest and
-logs how many, so the students left without a seat can be assigned again.
+A database may already hold such duplicates. The upgrade goes through the assignments, those students
+were emailed about first, then by student id and seat id, keeping each one whose student and seat
+aren't already kept; it deletes the rest and logs how many, so the students left without a seat can
+be assigned again.
 """
 import logging
 
@@ -42,9 +43,11 @@ def _lock():
 def _delete_duplicates():
     """Deletes assignments until each seat and each student has at most one, and returns how many."""
     bind = op.get_bind()
-    table = sa.table('seat_assignments', sa.column('student_id'), sa.column('seat_id'))
-    rows = bind.execute(sa.select(table.c.student_id, table.c.seat_id)
-                        .order_by(table.c.student_id, table.c.seat_id)).all()
+    table = sa.table('seat_assignments', sa.column('student_id'), sa.column('seat_id'), sa.column('emailed'))
+    # emailed ones first: a student told about a seat keeps it, rather than one they never heard of
+    rows = [(row.student_id, row.seat_id) for row in bind.execute(
+        sa.select(table.c.student_id, table.c.seat_id)
+        .order_by(table.c.emailed.desc(), table.c.student_id, table.c.seat_id))]
     # in one pass, so a row is only deleted for a row that is kept: two passes (one per seat, then
     # one per student) could drop a seat's only other student for a row the second pass then deletes
     keep, seats, students = set(), set(), set()

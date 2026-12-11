@@ -99,7 +99,7 @@ def test_a_seat_taken_meanwhile_is_reported(exam, seated, login_as, monkeypatch)
     other = next(student for student in exam.students if not student.assignment)
     taken_seat_id = seated.assignment.seat_id
     monkeypatch.setattr(server.views, 'assign_single_student',
-                        lambda exam, student, seat, ignore_restrictions: SeatAssignment(
+                        lambda exam, student, seat, ignore_restrictions, other_than=None: SeatAssignment(
                             student=student, seat=db.session.get(Seat, taken_seat_id)))
     client = login_as(1)
 
@@ -151,7 +151,7 @@ def test_a_seated_student_whose_new_seat_was_taken_meanwhile_is_told_who_took_it
     db.session.commit()
     old_seat_id, new_seat_id, taker_name = seated.assignment.seat_id, new_seat.id, taker.name
     monkeypatch.setattr(server.views, 'assign_single_student',
-                        lambda exam, student, seat, ignore_restrictions: SeatAssignment(
+                        lambda exam, student, seat, ignore_restrictions, other_than=None: SeatAssignment(
                             student=student, seat=db.session.get(Seat, new_seat_id)))
     client = login_as(1)
 
@@ -207,3 +207,79 @@ def test_importing_a_student_listed_twice_who_loses_their_seat_then_gets_another
     db.session.commit()
 
     assert [row.seat_id for row in rows_of(seated.id)] == [new_seat.id]
+
+
+def test_a_random_seat_is_never_the_one_the_student_is_moving_out_of(exam, seated, login_as):
+    # only their own seat and one other fit them
+    old_seat, other_seat = seated.assignment.seat, free_seat(exam)
+    old_seat.attributes, other_seat.attributes = {'special'}, {'special'}
+    seated.wants = {'special'}
+    db.session.commit()
+    seat_id, student_id = old_seat.id, seated.id
+    client = login_as(1)
+
+    # so each time they move to the other one: by chance, half the time, if their own were a candidate
+    for _ in range(6):
+        client.post(f'{EXAM_URL}/students/{student_id}/assign/', data={'seat_id': '', 'submit': 'y'})
+        [row] = rows_of(student_id)
+        assert row.seat_id != seat_id
+        seat_id = row.seat_id
+
+
+def other_request(statement, **params):
+    """Runs `statement` and commits it on a connection of its own, as another request would."""
+    import sqlalchemy as sa
+    with db.engine.begin() as connection:
+        connection.execute(sa.text(statement), params)
+
+
+# the delete of the seat another request already deleted matches no row, which SQLAlchemy warns about
+@pytest.mark.filterwarnings('ignore:DELETE statement on table .seat_assignments. expected to delete')
+@pytest.mark.parametrize('meanwhile', ['unseated', 'moved'])
+def test_a_seat_changed_by_another_request_before_this_one_frees_it(exam, seated, login_as, monkeypatch, meanwhile):
+    """Unseated meanwhile, the student gets the new seat; given another seat meanwhile, they keep it
+    and staff are told."""
+    student_id, name = seated.id, seated.name
+    moved_to = free_seat(exam)
+    moved_to_id, moved_to_name = moved_to.id, moved_to.display_name
+    new_seat_id = free_seat(exam, other_than={moved_to_id}).id
+    unassign = Student.unassign
+
+    def changed_first(student):
+        other_request('DELETE FROM seat_assignments WHERE student_id = :s', s=student_id)
+        if meanwhile == 'moved':
+            other_request('INSERT INTO seat_assignments (student_id, seat_id, emailed) VALUES (:s, :t, 0)',
+                          s=student_id, t=moved_to_id)
+        unassign(student)
+    monkeypatch.setattr(Student, 'unassign', changed_first)
+    client = login_as(1)
+
+    response = client.post(f'{EXAM_URL}/students/{student_id}/assign/',
+                           data={'seat_id': str(new_seat_id), 'submit': 'y'})
+
+    assert response.status_code == 302
+    if meanwhile == 'moved':
+        assert flashes(client)[-1] == f"Couldn't assign {name}: they were just given seat {moved_to_name}."
+        assert [row.seat_id for row in rows_of(student_id)] == [moved_to_id]
+    else:
+        assert flashes(client)[-1] == f"Successfully assigned {name}."
+        assert [row.seat_id for row in rows_of(student_id)] == [new_seat_id]
+
+
+def test_a_reassignment_that_clashes_keeps_everyones_seat(exam, seated, login_as, monkeypatch):
+    before = {student.id: student.assignment.seat_id if student.assignment else None for student in exam.students}
+    first, second = [student.id for student in exam.students][:2]
+    seat_id = free_seat(exam).id
+    # two of the new seats are the same seat, which the database refuses, as it does when another
+    # request's seats are saved first (by ids: as objects, the second would replace the first)
+    monkeypatch.setattr(server.views, 'assign_students', lambda exam: [
+        SeatAssignment(student_id=first, seat_id=seat_id), SeatAssignment(student_id=second, seat_id=seat_id)])
+    client = login_as(1)
+
+    response = client.post(f'{EXAM_URL}/students/assign/', data={'reassign_all': 'y'})
+
+    assert response.status_code == 302
+    assert flashes(client)[-1].startswith('Seats were changed by another request at the same time, so nothing')
+    db.session.expire_all()
+    assert {student.id: student.assignment.seat_id if student.assignment else None
+            for student in db.session.get(Exam, 1).students} == before

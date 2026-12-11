@@ -149,7 +149,7 @@ def assign_students(exam):
     return assignments
 
 
-def assign_single_student(exam, student, seat=None, ignore_restrictions=False):
+def assign_single_student(exam, student, seat=None, ignore_restrictions=False, other_than=None):
     """
     Assign a single student to a seat.
     If a seat is not provided, try to find a seat that meets the student's requirements (if ignore_restrictions is False),
@@ -159,6 +159,8 @@ def assign_single_student(exam, student, seat=None, ignore_restrictions=False):
     Then, the chosen seat is assigned to the student.
 
     The original assignment will NOT be removed! It is the caller's responsibility to remove the original assignment if needed.
+    A seat picked for the student is never the seat with id `other_than`: the seat a caller that has removed
+    the original assignment is moving the student out of.
     """
     preference: Preference = get_preference_from_student(student)
     seats: list[Seat] = filter_seats_by_preference(exam.unassigned_seats, preference) \
@@ -172,6 +174,7 @@ def assign_single_student(exam, student, seat=None, ignore_restrictions=False):
 
     # if seat is not provided, try getting a seat that meets the student's requirements
     if not seat:
+        seats = [candidate for candidate in seats if candidate.id != other_than]
         if not seats:
             raise NotEnoughSeatError(exam, [student], preference)
         seat = random.choice(seats)

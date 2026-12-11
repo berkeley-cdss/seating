@@ -1,6 +1,3 @@
-# NOTE: tests/ is deliberately NOT ignored. cli/db.py imports tests.fixtures at
-# runtime (via server/__init__.py -> cli), so the app will not start without it.
-
 # VCS and CI
 .git
 .gitignore
@@ -26,7 +23,8 @@ setup*.sh
 # Local databases
 *.db
 
-# Test and report output
+# Tests, which the app only needs for `flask seeddb`, and their output
+tests/
 reports/
 axe/
 htmlcov/
