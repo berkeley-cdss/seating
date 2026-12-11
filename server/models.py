@@ -8,7 +8,6 @@ from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import PrimaryKeyConstraint, types, inspect as sa_inspect
 from sqlalchemy.orm import backref, contains_eager, joinedload
 from sqlalchemy import UniqueConstraint, desc, false, text
-from sqlalchemy.ext.associationproxy import association_proxy
 
 from server.utils.date import parse_ISO8601
 from server.utils.misc import arr_to_dict, set_to_str
@@ -83,10 +82,6 @@ class Offering(db.Model):
     def start_at_date(self):
         return parse_ISO8601(self.start_at)
 
-    @property
-    def active_exam(self):
-        return next((exam for exam in self.exams if exam.is_active), None)
-
     def __str__(self):
         return f"{self.start_at_date.strftime('%Y-%m')} | {self.code} | {self.name}"
 
@@ -120,7 +115,6 @@ class Exam(db.Model):
     students = db.relationship('Student', uselist=True, cascade='all, delete-orphan',
                                order_by='Student.name',
                                backref=backref('exam', uselist=False, single_parent=True))
-    seats = association_proxy('rooms', 'seats')
 
     __table_args__ = (
         UniqueConstraint('offering_canvas_id', 'name', name='uq_offering_canvas_id_name'),
@@ -162,18 +156,6 @@ class Exam(db.Model):
     @property
     def unassigned_students(self):
         return [student for student in self.get_students() if student.assignment is None]
-
-    def get_assignments(self, emailed=None, limit=None, offset=None):
-        query = SeatAssignment.query.join(SeatAssignment.seat).join(Seat.room).filter(
-            Room.exam_id == self.id,
-        )
-        if emailed is not None:
-            query = query.filter(SeatAssignment.emailed == emailed)
-        if limit is not None:
-            query = query.limit(limit)
-        if offset is not None:
-            query = query.offset(offset)
-        return query.all()
 
     def get_rooms(self, room_ids):
         """

@@ -8,7 +8,7 @@ from server.services.csv import from_csv_safe
 from server.typings.enum import AssignmentImportStrategy, \
     MissingRowImportStrategy, NewRowImportStrategy, UpdatedRowImportStrategy
 from server.typings.exception import DataValidationError
-from server.models import db, Room, Seat, SeatAssignment, Student
+from server.models import Seat, SeatAssignment, Student
 
 
 SPECIAL_HEADERS = ['email', 'name', 'bcourses id', 'canvas id', 'student id', 'emailed', 'seat id', 'assignment',
@@ -35,15 +35,6 @@ class StudentImportConfig:
         self.updated_student_info_import_strategy = UpdatedRowImportStrategy(updated_student_info_import_strategy)
         self.new_student_import_strategy = NewRowImportStrategy(new_student_import_strategy)
         self.missing_student_import_strategy = MissingRowImportStrategy(missing_student_import_strategy)
-
-
-def room_to_attr(room: Room):
-    return room_id_to_attr(room.id)
-
-
-def attr_to_room(attr: str) -> Room | None:
-    room_id = attr_to_room_id(attr)
-    return db.session.get(Room, int(room_id)) if room_id else None
 
 
 def room_id_to_attr(room_id: int):
