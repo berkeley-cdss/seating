@@ -63,6 +63,28 @@ def _flash_unexpected_error(action):
 
 SAVED, DUPLICATE, FAILED = 'saved', 'duplicate', 'failed'
 
+# how many names a message lists before "and N more"
+LISTED_IN_MESSAGE = 10
+
+
+def _some_of(items, limit=LISTED_IN_MESSAGE):
+    """
+    Up to `limit` of `items` for a message, sorted, then how many more there are: 'a, b and 3 more'.
+    Messages are kept in the session cookie until shown, and a browser drops a cookie over 4 KB, so a
+    message naming every student of a large class would never be shown.
+    """
+    items = sorted(str(item) for item in items)
+    listed = ', '.join(items[:limit])
+    return f'{listed} and {len(items) - limit} more' if len(items) > limit else listed
+
+
+def _flash_skipped_courses(skipped):
+    """Says which of the user's Canvas courses were left out, for missing a name, code or start date."""
+    if skipped:
+        names = [getattr(course, 'name', None) or f"course {getattr(course, 'id', '?')}" for course in skipped]
+        flash(f"Skipped {len(skipped)} Canvas {'course' if len(skipped) == 1 else 'courses'} without a name, "
+              f"code or start date: {_some_of(names)}", 'warning')
+
 
 def _commit_or_flash(action, find_duplicate=None, duplicate_message=None):
     """Commits, or rolls back and says why it couldn't (see _commit), and returns whether it committed."""
@@ -152,8 +174,7 @@ def offerings():
         elif o.canvas_id in other_offering_canvas_ids:
             other_offerings_existing.append(o)
 
-    if skipped:
-        flash("Skipped invalid courses from Canvas: " + str([s.__dict__ for s in skipped]), 'warning')
+    _flash_skipped_courses(skipped)
 
     return render_template("select_offering.html",
                            title="Select a Course Offering",
@@ -182,8 +203,7 @@ def add_offerings():
         Offering.canvas_id.in_(staff_offering_ids_wanted)).with_entities(Offering.canvas_id)])
     staff_offering_ids_not_existing = set(staff_offering_ids_wanted) - staff_offering_ids_existing \
         | set(hidden_offerings)
-    if skipped:
-        flash("Skipped invalid courses from Canvas: " + str([s.__dict__ for s in skipped]), 'warning')
+    _flash_skipped_courses(skipped)
     if not staff_offering_ids_not_existing:
         flash("No more new courses to import.", 'info')
         return redirect(url_for('views.offerings'))
@@ -722,10 +742,10 @@ def _save_student_import(exam, prepared, roster_sids):
         f"Import done. {len(new_students)} new students, {len(updated_students)} updated students"
         f" {len(invalid_students)} invalid students. {len(removed_students)} students removed.", 'success')
     if removed_students:
-        flash(f"Removed students not in the import: {', '.join(student.name for student in removed_students)}",
+        flash(f"Removed students not in the import: {_some_of(student.name for student in removed_students)}",
               'warning')
     if updated_students:
-        flash(f"Updated students: {set_to_str([s.name for s in updated_students])}", 'warning')
+        flash(f"Updated students: {_some_of(s.name for s in updated_students)}", 'warning')
     if invalid_students:
         flash(describe_invalid_rows(invalid_students), 'error')
 
@@ -1129,7 +1149,7 @@ def email_all_students(exam):
         if successful_emails:
             flash(f"Successfully emailed {len(successful_emails)} students.", 'success')
         if failed_emails:
-            flash(f"Failed to email students: {set_to_str(failed_emails)}", 'error')
+            flash(f"Failed to email students: {_some_of(failed_emails)}", 'error')
         if not successful_emails and not failed_emails:
             flash("No email sent.", 'warning')
         return redirect(url_for('views.students', exam=exam))
@@ -1188,7 +1208,7 @@ def email_single_student(exam_student):
         if successful_emails:
             flash(f"Successfully emailed {len(successful_emails)} students.", 'success')
         if failed_emails:
-            flash(f"Failed to email students: {set_to_str(failed_emails)}", 'error')
+            flash(f"Failed to email students: {_some_of(failed_emails)}", 'error')
         if not successful_emails and not failed_emails:
             flash("No email sent.", 'warning')
         return redirect(url_for('views.students', exam=exam))
