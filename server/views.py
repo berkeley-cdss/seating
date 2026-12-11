@@ -948,7 +948,6 @@ def edit_students(exam):  # noqa: C901
                 if student.assignment:
                     db.session.delete(student.assignment)
         db.session.commit()
-        # return redirect(url_for('views.students', exam=exam))
     for field, errors in form.errors.items():
         for error in errors:
             flash("{}: {}".format(field, error), 'error')

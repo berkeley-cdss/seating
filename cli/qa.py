@@ -8,9 +8,6 @@ def run_all():
     os.system("""pytest tests --cov=server --cov-report=term-missing --junitxml=reports/pytest.xml --cov-report=term-missing:skip-covered --cov-report=html:reports/coverage --cov-config=tests/.coveragerc""")  # noqa: E501
     # the above uses command line to run tests (instead of pytest module) so python import lines are counted as covered
     # see https://stackoverflow.com/questions/70674067
-    # pytest.main(['tests', '--cov=server', '--cov-report=term-missing', '--junitxml=reports/pytest.xml',
-    #             '--cov-report=term-missing:skip-covered', '--cov-report=html:reports/coverage',
-    #              ])
 
 
 @click.command('unit')
