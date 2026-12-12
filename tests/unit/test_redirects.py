@@ -216,4 +216,4 @@ def test_logging_out(staff):
 @pytest.mark.app_config(MOCK_CANVAS=False)
 def test_real_canvas_without_a_token_sends_you_to_log_in(staff):
     # signed in to the app, but the session has no Canvas token to call Canvas with
-    _lands_on(staff.get('/offerings'), '/login/')
+    _lands_on(staff.get('/offerings/new'), '/login/')

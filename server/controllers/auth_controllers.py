@@ -1,6 +1,6 @@
 import time
 
-from flask import redirect, session, url_for
+from flask import current_app, flash, redirect, session, url_for
 from flask_login import login_user, logout_user
 from markupsafe import escape
 import server.services.canvas as canvas_client
@@ -36,14 +36,22 @@ def authorized():
     access_token = resp['access_token']
     user_info = resp['user']
 
-    user = canvas_client.get_user(user_info['id'], key=access_token)
-    staff_course_dics, student_course_dics, _, _ = canvas_client.get_user_courses_categorized(user)
+    try:
+        user = canvas_client.get_user(user_info['id'], key=access_token)
+        staff_courses, student_courses, other_courses, _ = canvas_client.get_user_courses_categorized(user)
+    except Exception as error:
+        if not canvas_client.is_canvas_failure(error):
+            raise
+        current_app.logger.warning("Couldn't get a signing-in user's courses from Canvas: %s", error)
+        flash("Couldn't get your courses from bCourses, so you weren't signed in. Try again in a few minutes.",
+              'error')
+        return redirect(url_for('views.index'))
 
     user_model = User.query.filter_by(canvas_id=str(user_info['id'])).one_or_none()
     if not user_model:
         user_model = User(name=user_info['name'], canvas_id=str(user_info['id']))
         db.session.add(user_model)
-    user_model.set_course_roles(staff_course_dics, student_course_dics)
+    user_model.set_course_roles(staff_courses, student_courses, other_courses)
     db.session.commit()
     store_token(user_model, access_token, resp.get('expires_in'))
 

@@ -76,7 +76,7 @@ def test_skipped_canvas_courses_are_named(staff, monkeypatch):
         return staff_courses, student_courses, others, skipped
     monkeypatch.setattr(canvas_client, 'get_user_courses_categorized', with_skipped)
 
-    page = staff.get('/offerings').get_data(as_text=True)
+    page = staff.get('/offerings/new', follow_redirects=True).get_data(as_text=True)
 
     assert 'Skipped 2 Canvas courses without a name, code or start date: CS 999 Sandbox, course 2' in page
     assert '__' not in page.split('Skipped', 1)[1].split('</span>', 1)[0]

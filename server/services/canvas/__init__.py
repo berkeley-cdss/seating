@@ -4,6 +4,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from flask import current_app, url_for
 from canvasapi import Canvas
+from canvasapi.exceptions import CanvasException, InvalidAccessToken
 from canvasapi.user import User
 from canvasapi.course import Course
 
@@ -18,6 +19,10 @@ def is_mock_canvas(config=None) -> bool:
     return config['MOCK_CANVAS'] and config['FLASK_ENV'].lower() != 'production'
 
 
+# seconds to wait for each Canvas request for the signed-in user and their courses, as (connect, read),
+# so a hung Canvas can't hold a request thread for the server's whole timeout. The read limit is
+# generous, as in sections, because a page of someone's courses can take bCourses a while.
+USER_TIMEOUT = (5, 30)
 # seconds to wait for each Canvas request for a roster's student ids, so a slow Canvas can't hold a
 # request thread; and for all of them, for a photo, which can't wait on a roster of many pages
 ROSTER_TIMEOUT = 10
@@ -78,7 +83,16 @@ def revoke_token(access_token: str):
 
 
 def get_user(canvas_id, key=None) -> FakeUser | User:
-    return _get_client(key).get_user(canvas_id)
+    return _get_client(key, USER_TIMEOUT).get_user(canvas_id)
+
+
+def is_canvas_failure(error: Exception) -> bool:
+    """
+    Whether an error is Canvas failing or not answering in time, which a page can say and carry on
+    from; not an expired token, which the app's error handler answers by signing in again.
+    """
+    return isinstance(error, (CanvasException, requests.RequestException)) \
+        and not isinstance(error, InvalidAccessToken)
 
 
 def get_course(canvas_id, key=None) -> FakeCourse | Course:
