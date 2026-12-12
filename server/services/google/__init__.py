@@ -81,8 +81,10 @@ def get_spreadsheet_tab_content(sheet_url, tab_name):
     if not values:
         raise GcpError('Sheet is empty')
     headers = [h.lower() for h in values[0]]
+    # the Sheets API leaves off a row's trailing blank cells, so a short row has '' in the rest; cells
+    # past the last header have no column, and are dropped rather than read as a column named ''
     rows = [
-        {k: v for k, v in itertools.zip_longest(headers, row, fillvalue='')}
+        {k: v for k, v in itertools.zip_longest(headers, row[:len(headers)], fillvalue='')}
         for row in values[1:]
     ]
     if len(set(headers)) != len(headers):

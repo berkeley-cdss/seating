@@ -35,11 +35,15 @@ def parse_csv(file):
 
 def parse_csv_str(csv_str, delimiter=','):
     """
-    Parse a CSV string and return a list of headers and rows.
+    Parse a CSV string and return a list of headers and rows, every cell a string, as parse_xlsx
+    does: a row with fewer cells than the header (a spreadsheet often leaves off trailing blank
+    cells) has '' in the rest, and cells past the last header are dropped, since there's no column
+    to put them in.
     """
     reader = LowerCaseDictReader(io.StringIO(csv_str), delimiter=delimiter)
     headers = list(reader.fieldnames)
-    rows = [row for row in reader]
+    # DictReader fills a short row with None, and puts a long row's extra cells in a list under None
+    rows = [{key: value or '' for key, value in row.items() if key is not None} for row in reader]
     return headers, rows
 
 
