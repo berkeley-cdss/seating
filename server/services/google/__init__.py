@@ -90,5 +90,5 @@ def get_spreadsheet_tab_content(sheet_url, tab_name):
     if len(set(headers)) != len(headers):
         raise GcpError('Headers must be unique')
     elif not all(re.match(r'[a-z0-9]+', h) for h in headers):
-        raise GcpError('Headers must consist of digits and numbers')
+        raise GcpError('Headers must consist of letters and numbers')
     return headers, rows
