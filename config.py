@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import timedelta
 from typing import Optional
 
@@ -83,6 +84,14 @@ class ConfigBase(object):
             self.SIGN_IN_MAX_AGE = int(sign_in_max_age)
 
 
+def deployed_database_uri():
+    """
+    Staging and production both run on Postgres. Their DATABASE_URL may say postgres://, which
+    SQLAlchemy 2 refuses, or postgresql://; either way, name the psycopg2 driver explicitly.
+    """
+    return re.sub(r'^postgres(ql)?://', 'postgresql+psycopg2://', ConfigBase.getenv('DATABASE_URL'))
+
+
 class ProductionConfig(ConfigBase):
     FLASK_ENV = AppEnvironment.PRODUCTION.value
     # served over HTTPS only, so never send the session or remember cookie over plain HTTP
@@ -99,7 +108,7 @@ class ProductionConfig(ConfigBase):
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):
-        return ConfigBase.getenv('DATABASE_URL').replace('mysql://', 'mysql+pymysql://')
+        return deployed_database_uri()
 
 
 class StagingConfig(ConfigBase):
@@ -120,9 +129,7 @@ class StagingConfig(ConfigBase):
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):
-        import re
-        # replace postgresql:// or postgres:// with postgresql+psycopg2://
-        return re.sub(r'postgres(ql)?://', 'postgresql+psycopg2://', ConfigBase.getenv('DATABASE_URL'))
+        return deployed_database_uri()
 
 
 class DevelopmentConfig(ConfigBase):
