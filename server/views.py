@@ -1144,7 +1144,7 @@ def assign_student(exam_student):
                 shown = seat_text if len(seat_text) <= 20 else seat_text[:20] + '…'
                 flash(f"This exam has no seat with ID {shown!r}. "
                       "Pick a seat on the map, or leave the ID blank for a random seat.", 'error')
-                return redirect(request.url)
+                return redirect(url_for('views.assign_student', exam_student=(exam, student)))
             # read before a rollback expires them
             name, student_id, students_url = student.name, student.id, url_for('views.students', exam=exam)
             old_seat_id = student.assignment.seat_id if student.assignment else None
