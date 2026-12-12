@@ -1135,7 +1135,8 @@ def assign_student(exam_student):
                 else:
                     flash(f"No assignment to delete for {student.name}.", 'warning')
                 return redirect(url_for('views.students', exam=exam))
-            seat_text = form.seat_id.data.strip()
+            # a request without the field (not the page's form) gets a random seat too
+            seat_text = (form.seat_id.data or '').strip()
             chosen_seat = _exam_seat(exam, seat_text) if seat_text else None
             if seat_text and not chosen_seat:
                 flash(f"This exam has no seat with ID {seat_text!r}. "

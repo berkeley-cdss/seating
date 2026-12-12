@@ -59,3 +59,10 @@ def test_a_seat_of_the_exam_is_assigned(staff):
 
     assert response.status_code == 302
     assert seat_of_student_1() == 3
+
+
+def test_a_request_without_a_seat_id_gets_a_random_seat(staff):
+    response = staff.post(ASSIGN_URL, data={'ignore_restrictions': 'y', 'submit': 'y'})
+
+    assert response.status_code == 302
+    assert seat_of_student_1() not in (None, 1)
