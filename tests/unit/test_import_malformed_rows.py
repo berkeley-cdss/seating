@@ -81,3 +81,28 @@ def test_seat_id_a_spreadsheet_kept_as_a_number(seeded_db):
         [{'canvas id': '777777', 'email': 'new@berkeley.edu', 'name': 'New', 'seat id': f'{seat.id}.0'}])
     assert not invalid
     assert new[0].assignment.seat is seat
+
+
+def test_removing_missing_students_keeps_a_student_whose_row_was_skipped(seeded_db):
+    from server.services.core.student import StudentImportConfig, prepare_students
+    from server.typings.enum import MissingRowImportStrategy
+    exam = db.session.get(Exam, 1)
+    kept, *others = exam.students
+    _, _, invalid, to_remove = prepare_students(
+        exam, ['canvas id', 'email', 'name', 'seat id'],
+        [{'canvas id': kept.canvas_id, 'email': kept.email, 'name': kept.name, 'seat id': 'B12'}],
+        config=StudentImportConfig(missing_student_import_strategy=MissingRowImportStrategy.DELETE))
+    assert len(invalid) == 1
+    assert sorted(to_remove) == sorted(student.id for student in others)
+
+
+def test_blank_seat_id_falls_back_to_room_and_seat_name_not_the_assignment_column(seeded_db):
+    from server.services.core.student import prepare_students
+    exam = db.session.get(Exam, 1)
+    seat = next(seat for seat in exam.get_seats() if seat.name and not seat.assignment)
+    new, _, invalid, _ = prepare_students(
+        exam, ['canvas id', 'email', 'name', 'seat id', 'assignment', 'room name', 'seat name'],
+        [{'canvas id': '777777', 'email': 'new@berkeley.edu', 'name': 'New', 'seat id': '',
+          'assignment': 'B12', 'room name': seat.room.name_and_start_at_time_display(), 'seat name': seat.name}])
+    assert not invalid
+    assert new[0].assignment.seat is seat

@@ -201,6 +201,9 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
     invalid_students = []
     students_ids_to_remove = []
     new_assignment_ids = set()
+    # existing students a row names, even one that's skipped: a skipped row's student isn't missing, so
+    # removing missing students must leave them alone
+    named_student_ids = set()
     exam_room_ids = {str(room.id) for room in exam.rooms}
 
     # Load everything the per-row logic looks up once, up front, instead of
@@ -235,6 +238,8 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
             invalid(problem)
             continue
         is_new = not student
+        if not is_new:
+            named_student_ids.add(student.id)
         if is_new:
             student = Student(exam_id=exam.id, canvas_id=canvas_id)
             if config.new_student_import_strategy == NewRowImportStrategy.IGNORE:
@@ -290,8 +295,9 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
         # isn't a number (B12, say, a seat's name rather than its id) is skipped
         seat_id = None
         if config.assignment_import_strategy != AssignmentImportStrategy.IGNORE:
-            seat_id_cell, assignment_cell = row.pop('seat id', None), row.pop('assignment', None)
-            seat_id_cell = normalize_id(seat_id_cell or assignment_cell)
+            # an old export's "assignment" column is the seat id, read only when there's no "seat id" column
+            assignment_cell = row.pop('assignment', None)
+            seat_id_cell = normalize_id(row.pop('seat id') if 'seat id' in row else assignment_cell)
             if seat_id_cell is not None:
                 if not seat_id_cell.isdecimal():
                     invalid(f"seat id {seat_id_cell} isn't a number")
@@ -359,9 +365,8 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
             updated_students.append(student)
 
     if config.missing_student_import_strategy == MissingRowImportStrategy.DELETE:
-        imported_canvas_ids = {student.canvas_id for student in new_students + updated_students}
         for student in existing_students_by_canvas_id.values():
-            if student.canvas_id not in imported_canvas_ids:
+            if student.id not in named_student_ids:
                 students_ids_to_remove.append(student.id)
 
     return new_students, updated_students, invalid_students, students_ids_to_remove
