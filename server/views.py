@@ -1096,6 +1096,15 @@ def _bulk_assignment_clash(assignments, reassign):
                       "check the students below, then assign again if any still need a seat.")
 
 
+def _exam_seat(exam, seat_id):
+    """The exam's seat with this ID, typed by staff, or None: also for an ID that isn't a number."""
+    # Postgres refuses to compare an integer column with text like 'A12', so it's never asked to
+    if not re.fullmatch(r'[0-9]+', seat_id):
+        return None
+    return Seat.query.join(Room, Seat.room_id == Room.id).filter(
+        Seat.id == int(seat_id), Room.exam_id == exam.id).first()
+
+
 def _single_assignment_clash(student_id, seat_id, old_seat_id):
     """
     After a failed commit, what another request saved that a student's new seat clashed with: someone
@@ -1126,7 +1135,12 @@ def assign_student(exam_student):
                 else:
                     flash(f"No assignment to delete for {student.name}.", 'warning')
                 return redirect(url_for('views.students', exam=exam))
-            chosen_seat = Seat.query.filter_by(id=form.seat_id.data).first_or_404() if form.seat_id.data != "" else None
+            seat_text = form.seat_id.data.strip()
+            chosen_seat = _exam_seat(exam, seat_text) if seat_text else None
+            if seat_text and not chosen_seat:
+                flash(f"This exam has no seat with ID {seat_text!r}. "
+                      "Pick a seat on the map, or leave the ID blank for a random seat.", 'error')
+                return redirect(request.url)
             # read before a rollback expires them
             name, student_id, students_url = student.name, student.id, url_for('views.students', exam=exam)
             old_seat_id = student.assignment.seat_id if student.assignment else None

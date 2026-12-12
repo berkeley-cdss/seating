@@ -164,7 +164,7 @@ def assign_single_student(exam, student, seat=None, ignore_restrictions=False, o
     if seat and seat not in seats:
         raise SeatOverrideError(
             student, seat,
-            "Seat is already taken or does exist in the exam, or does not meet the student's requirements.")
+            "Seat is already taken or does not exist in the exam, or does not meet the student's requirements.")
 
     # if seat is not provided, try getting a seat that meets the student's requirements
     if not seat:
