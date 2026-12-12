@@ -19,9 +19,10 @@ def is_mock_canvas(config=None) -> bool:
     return config['MOCK_CANVAS'] and config['FLASK_ENV'].lower() != 'production'
 
 
-# seconds to wait for each Canvas request for the signed-in user and their courses, so a slow Canvas
-# can't hold a request thread for the server's whole timeout
-USER_TIMEOUT = 10
+# seconds to wait for each Canvas request for the signed-in user and their courses, as (connect, read),
+# so a hung Canvas can't hold a request thread for the server's whole timeout. The read limit is
+# generous, as in sections, because a page of someone's courses can take bCourses a while.
+USER_TIMEOUT = (5, 30)
 # seconds to wait for each Canvas request for a roster's student ids, so a slow Canvas can't hold a
 # request thread; and for all of them, for a photo, which can't wait on a roster of many pages
 ROSTER_TIMEOUT = 10

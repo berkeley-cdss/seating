@@ -141,3 +141,19 @@ def test_sign_in_saves_other_courses(seeded_db, client, canvas_signs_in_as_yu_lo
                         lambda user: ([], [], [type('Course', (), {'id': 5678901})()], []))
     client.get('/authorized/')
     assert User.query.filter_by(canvas_id='123456').one().other_offerings == {'5678901'}
+
+
+@pytest.mark.app_config(MOCK_CANVAS=False)
+def test_canvas_requests_for_the_user_time_out(app, monkeypatch):
+    """A hung Canvas gives up within the connect limit; a slow page of courses gets the read limit."""
+    from requests.adapters import HTTPAdapter
+    timeouts = []
+
+    def send(self, request, **kwargs):
+        timeouts.append(kwargs.get('timeout'))
+        raise requests.ConnectTimeout("Canvas didn't answer")
+
+    monkeypatch.setattr(HTTPAdapter, 'send', send)
+    with app.app_context(), pytest.raises(requests.ConnectTimeout):
+        canvas_client.get_user(123456, 'token')
+    assert timeouts == [canvas_client.USER_TIMEOUT] == [(5, 30)]
