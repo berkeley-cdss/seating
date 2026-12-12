@@ -27,7 +27,7 @@ def flashes(client):
         return [message for _, message in session.get('_flashes', [])]
 
 
-@pytest.mark.parametrize('seat_id', ['A12', '3a', '-3', '3.0', '²', '999999'])
+@pytest.mark.parametrize('seat_id', ['A12', '3a', '-3', '3.0', '²', '999999', '9' * 20, '9' * 5000])
 def test_a_seat_id_that_names_no_seat_is_sent_back(staff, seat_id):
     response = staff.post(ASSIGN_URL, data={'seat_id': seat_id, 'ignore_restrictions': 'y', 'submit': 'y'})
 
@@ -35,7 +35,8 @@ def test_a_seat_id_that_names_no_seat_is_sent_back(staff, seat_id):
     assert response.headers['Location'].endswith(ASSIGN_URL)
     assert seat_of_student_1() == 1
     [message] = flashes(staff)
-    assert message.startswith(f"This exam has no seat with ID {seat_id!r}.")
+    shown = seat_id if len(seat_id) <= 20 else seat_id[:20] + '…'
+    assert message.startswith(f"This exam has no seat with ID {shown!r}.")
 
 
 def test_a_seat_of_another_exam_is_sent_back(staff):

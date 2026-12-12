@@ -1098,8 +1098,9 @@ def _bulk_assignment_clash(assignments, reassign):
 
 def _exam_seat(exam, seat_id):
     """The exam's seat with this ID, typed by staff, or None: also for an ID that isn't a number."""
-    # Postgres refuses to compare an integer column with text like 'A12', so it's never asked to
-    if not re.fullmatch(r'[0-9]+', seat_id):
+    # Postgres refuses to compare an integer column with text like 'A12', so it's never asked to;
+    # nor given a number too big to bind (no exam has a billion seats)
+    if not re.fullmatch(r'[0-9]{1,9}', seat_id):
         return None
     return Seat.query.join(Room, Seat.room_id == Room.id).filter(
         Seat.id == int(seat_id), Room.exam_id == exam.id).first()
@@ -1139,7 +1140,9 @@ def assign_student(exam_student):
             seat_text = (form.seat_id.data or '').strip()
             chosen_seat = _exam_seat(exam, seat_text) if seat_text else None
             if seat_text and not chosen_seat:
-                flash(f"This exam has no seat with ID {seat_text!r}. "
+                # shortened: the message rides in the session cookie, which a long paste could overflow
+                shown = seat_text if len(seat_text) <= 20 else seat_text[:20] + '…'
+                flash(f"This exam has no seat with ID {shown!r}. "
                       "Pick a seat on the map, or leave the ID blank for a random seat.", 'error')
                 return redirect(request.url)
             # read before a rollback expires them
