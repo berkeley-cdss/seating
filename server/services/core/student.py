@@ -286,6 +286,18 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
                 invalid(f"both wants and avoids {', '.join(both)}")
                 continue
 
+        # the seat id is checked before the student is changed, for the same reason: a row whose seat id
+        # isn't a number (B12, say, a seat's name rather than its id) is skipped
+        seat_id = None
+        if config.assignment_import_strategy != AssignmentImportStrategy.IGNORE:
+            seat_id_cell, assignment_cell = row.pop('seat id', None), row.pop('assignment', None)
+            seat_id_cell = normalize_id(seat_id_cell or assignment_cell)
+            if seat_id_cell is not None:
+                if not seat_id_cell.isdecimal():
+                    invalid(f"seat id {seat_id_cell} isn't a number")
+                    continue
+                seat_id = int(seat_id_cell)
+
         for field, value in changes.items():
             setattr(student, field, value)
         emailed = row.pop('emailed', 'false')
@@ -302,10 +314,9 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
         # try to match id first, then match name
         if config.assignment_import_strategy != AssignmentImportStrategy.IGNORE:
             ignore_restrictions_for_new = config.assignment_import_strategy == AssignmentImportStrategy.FORCE
-            seat_id = row.pop('seat id', row.pop('assignment', None))
-            if seat_id:
+            if seat_id is not None:
                 # only this exam's seats are in the map, so a seat from another exam is simply not found
-                seat = seats_by_id.get(int(seat_id))
+                seat = seats_by_id.get(seat_id)
                 if seat and not seat.assignment \
                         and (ignore_restrictions_for_new or is_seat_valid_for_preference(seat, new_preference)) \
                         and seat_id not in new_assignment_ids:

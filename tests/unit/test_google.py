@@ -129,6 +129,11 @@ class TestSpreadsheetReads(unittest.TestCase):
         self.spreadsheets.values.return_value.get.assert_called_once_with(
             spreadsheetId='abc-123_XYZ', range='Seats')
 
+    def test_get_tab_content_drops_cells_past_the_last_header(self):
+        self._set_values([['Row', 'Seat'], ['A', '1', 'true', 'note']])
+        headers, rows = google.get_spreadsheet_tab_content(SHEET_URL, 'Seats')
+        self.assertEqual(rows, [{'row': 'A', 'seat': '1'}])
+
     def test_get_tab_content_http_error(self):
         self.spreadsheets.values.return_value.get.return_value.execute.side_effect = _http_error()
         with self.assertRaises(GcpError):
