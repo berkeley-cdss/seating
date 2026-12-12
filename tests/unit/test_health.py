@@ -29,3 +29,10 @@ def test_server_health_db_down_hides_error(client, monkeypatch):
     response = client.get('/health/db')
     assert response.status_code == 500
     assert response.get_json() == {'status': 'DOWN'}
+
+
+def test_no_public_logging_endpoint(client):
+    """
+    Nothing public writes to the error log on request
+    """
+    assert client.get('/health/log').status_code == 404

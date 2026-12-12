@@ -19,12 +19,3 @@ def check_db():
         # The error text can reveal database details, so it only goes to the logs.
         current_app.logger.exception("Database health check failed")
         return jsonify(status="DOWN"), 500
-
-
-@health_module.route('/log')
-def check_logging():
-    current_app.logger.debug("Debug logging is working")
-    current_app.logger.info("Info logging is working")
-    current_app.logger.warning("Warning logging is working")
-    current_app.logger.error("Error logging is working")
-    return jsonify(status="SEE LOGS"), 200

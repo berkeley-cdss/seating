@@ -75,7 +75,6 @@ SKIPPED_ENDPOINTS = {
     'views.export_students_as_csv': 'not a page',
     'health.check': 'not a page',
     'health.check_db': 'not a page',
-    'health.check_logging': 'not a page',
     'auth.login': 'redirects to the login page',
     'auth.authorized': 'redirects after login',
     'dev_login.mock_authorize': 'redirects during login',
