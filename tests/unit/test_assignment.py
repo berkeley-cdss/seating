@@ -1,3 +1,4 @@
+import random
 import unittest
 from unittest.mock import MagicMock, patch, call
 
@@ -120,156 +121,138 @@ class TestSeatPreferenceLogic(unittest.TestCase):
         self.assertEqual(pref, expected_pref)
 
 
+def _student(name, wants=(), avoids=(), room_wants=(), room_avoids=()):
+    student = MockStudent(name=name, wants=set(wants), avoids=set(avoids),
+                          room_wants=set(room_wants), room_avoids=set(room_avoids))
+    student.__repr__ = lambda s: f"<MockStudent name={s.name}>"
+    return student
+
+
+def _seat(name, attributes, room):
+    seat = MockSeat(name=name, attributes=set(attributes), room=room)
+    seat.__repr__ = lambda s: f"<MockSeat name={s.name}>"
+    return seat
+
+
+def _exam(students, seats):
+    exam = MockExam()
+    exam.__repr__ = lambda s: "<MockExam>"
+    exam.unassigned_students = list(students)
+    exam.unassigned_seats = list(seats)
+    return exam
+
+
+def _check_valid(test, exam, assignments):
+    """Every student seated once, in a distinct seat that meets their preference."""
+    test.assertCountEqual([student for student, _ in assignments], exam.unassigned_students)
+    seats = [seat for _, seat in assignments]
+    test.assertEqual(len(set(map(id, seats))), len(seats))
+    for student, seat in assignments:
+        test.assertIn(seat, exam.unassigned_seats)
+        test.assertTrue(is_seat_valid_for_preference(seat, get_preference_from_student(student)))
+
+
+def _seating_exists(students, seats):
+    """Brute force: can every student get a distinct seat that fits them?"""
+    fits = [[i for i, seat in enumerate(seats) if is_seat_valid_for_preference(seat, get_preference_from_student(s))]
+            for s in students]
+
+    def place(k, taken):
+        return k == len(students) or any(place(k + 1, taken | {i}) for i in fits[k] if i not in taken)
+    return place(0, frozenset())
+
+
 @patch('server.services.core.assign.SeatAssignment', MockSeatAssignment)
-@patch('server.services.core.assign.arr_to_dict')
-@patch('server.services.core.assign.random.choice')
 class TestAssignStudents(unittest.TestCase):
     """Tests the main 'assign_students' function."""
 
     def setUp(self):
         self.room1 = MockRoom(id=1, name='R1')
-        self.room1.__repr__ = lambda s: f"<MockRoom id={s.id}>"
         self.room2 = MockRoom(id=2, name='R2')
-        self.room2.__repr__ = lambda s: f"<MockRoom id={s.id}>"
 
-        # Preferences
-        self.pref_a = Preference(wants={'A'}, avoids=set(), room_wants=set(), room_avoids=set())
-        self.pref_b = Preference(wants={'B'}, avoids=set(), room_wants=set(), room_avoids=set())
-        self.pref_c_room1 = Preference(wants={'C'}, avoids=set(), room_wants={'1'}, room_avoids=set())
+    def test_assign_no_students(self):
+        exam = _exam([], [_seat('seat_a1', {'A'}, self.room1)])
+        self.assertEqual(assign_students(exam), [])
 
-        # Students
-        self.s_a1 = MockStudent(name='s_a1', wants={'A'}, avoids=set(), room_wants=set(), room_avoids=set())
-        self.s_a1.__repr__ = lambda s: f"<MockStudent name={s.name}>"
-        self.s_b1 = MockStudent(name='s_b1', wants={'B'}, avoids=set(), room_wants=set(), room_avoids=set())
-        self.s_b1.__repr__ = lambda s: f"<MockStudent name={s.name}>"
-        self.s_b2 = MockStudent(name='s_b2', wants={'B'}, avoids=set(), room_wants=set(), room_avoids=set())
-        self.s_b2.__repr__ = lambda s: f"<MockStudent name={s.name}>"
+    def test_assign_simple_one_to_one(self):
+        student = _student('s_a1', wants={'A'})
+        seat = _seat('seat_a1', {'A'}, self.room1)
+        self.assertEqual(assign_students(_exam([student], [seat])), [(student, seat)])
 
-        # Seats
-        self.seat_a1 = MockSeat(name='seat_a1', attributes={'A'}, room=self.room1)
-        self.seat_a1.__repr__ = lambda s: f"<MockSeat name={s.name}>"
-        self.seat_a2 = MockSeat(name='seat_a2', attributes={'A'}, room=self.room2)
-        self.seat_a2.__repr__ = lambda s: f"<MockSeat name={s.name}>"
-        self.seat_b1 = MockSeat(name='seat_b1', attributes={'B'}, room=self.room1)
-        self.seat_b1.__repr__ = lambda s: f"<MockSeat name={s.name}>"
-        self.seat_ab = MockSeat(name='seat_ab', attributes={'A', 'B'}, room=self.room2)
-        self.seat_ab.__repr__ = lambda s: f"<MockSeat name={s.name}>"
+    def test_most_restricted_student_gets_the_only_seat_that_fits(self):
+        s_a1 = _student('s_a1', wants={'A'})
+        s_b1 = _student('s_b1', wants={'B'})
+        seat_a1 = _seat('seat_a1', {'A'}, self.room1)
+        seat_ab = _seat('seat_ab', {'A', 'B'}, self.room2)
+        for _ in range(20):
+            assignments = assign_students(_exam([s_a1, s_b1], [seat_a1, seat_ab]))
+            self.assertCountEqual(assignments, [(s_b1, seat_ab), (s_a1, seat_a1)])
 
-        self.exam = MockExam()
-        self.exam.__repr__ = lambda s: "<MockExam>"
-
-    def test_assign_no_students(self, mock_random_choice, mock_arr_to_dict):
-        self.exam.unassigned_students = set()
-        self.exam.unassigned_seats = {self.seat_a1}
-
-        assignments = assign_students(self.exam)
-
-        self.assertEqual(assignments, [])
-        mock_arr_to_dict.assert_not_called()
-
-    def test_assign_simple_one_to_one(self, mock_random_choice, mock_arr_to_dict):
-        # 1 student, 1 seat, 1 preference
-        self.exam.unassigned_students = {self.s_a1}
-        self.exam.unassigned_seats = {self.seat_a1}
-
-        # Mock the grouping functions
-        mock_arr_to_dict.return_value = {self.pref_a: [self.s_a1]}
-        # Mock random.choice to be deterministic
-        mock_random_choice.side_effect = [self.s_a1, self.seat_a1]
-
-        assignments = assign_students(self.exam)
-
-        self.assertEqual(len(assignments), 1)
-        # MockSeatAssignment returns (student, seat)
-        self.assertEqual(assignments[0], (self.s_a1, self.seat_a1))
-        mock_arr_to_dict.assert_called_once_with(
-            {self.s_a1}, key_getter=get_preference_from_student
-        )
-        # Check what random.choice was *called with*
-        expected_calls = [
-            call([self.s_a1]),      # 1. Called with list of students
-            call([self.seat_a1])    # 2. Called with list(set_of_seats)
-        ]
-        mock_random_choice.assert_has_calls(expected_calls)
-
-    def test_assign_restrictive_logic(self, mock_random_choice, mock_arr_to_dict):
-        """
-        Tests the core logic: "assign most restrictive preference first".
-
-        Scenario:
-        - Pref A: 1 student (s_a1), 2 seats match (seat_a1, seat_ab)
-        - Pref B: 1 student (s_b1), 1 seat matches (seat_ab)
-
-        Expected:
-        1. `seats_by_pref[pref_a]` has length 2.
-        2. `seats_by_pref[pref_b]` has length 1.
-        3. `min_preference` will be `pref_b`.
-        4. s_b1 is assigned first, getting seat_ab.
-        5. `seat_ab` is removed from all lists.
-        6. `min_preference` is now `pref_a`.
-        7. s_a1 is assigned second, getting seat_a1.
-        """
-        self.exam.unassigned_students = {self.s_a1, self.s_b1}
-        self.exam.unassigned_seats = {self.seat_a1, self.seat_ab}
-
-        mock_arr_to_dict.return_value = {
-            self.pref_a: [self.s_a1],
-            self.pref_b: [self.s_b1]
-        }
-
-        # Mock random.choice selections
-        # Loop 1 (Pref B): picks s_b1, then seat_ab
-        # Loop 2 (Pref A): picks s_a1, then seat_a1
-        mock_random_choice.side_effect = [
-            self.s_b1,  # 1. choice from min_students [s_b1]
-            self.seat_ab,   # 2. choice from min_seats {seat_ab}
-            self.s_a1,  # 3. choice from min_students [s_a1]
-            self.seat_a1  # 4. choice from min_seats {seat_a1} (seat_ab was removed)
-        ]
-
-        assignments = assign_students(self.exam)
-
-        self.assertEqual(len(assignments), 2)
-        # Check that assignments happened in the expected order
-        self.assertEqual(assignments[0], (self.s_b1, self.seat_ab))
-        self.assertEqual(assignments[1], (self.s_a1, self.seat_a1))
-
-    def test_assign_not_enough_seats_error(self, mock_random_choice, mock_arr_to_dict):
-        """
-        Tests that NotEnoughSeatError is raised if a preference group
-        runs out of seats.
-
-        Scenario:
-        - Pref B: 2 students (s_b1, s_b2), 1 seat (seat_b1)
-
-        Expected:
-        1. `min_preference` is `pref_b` (1 seat).
-        2. s_b1 is assigned seat_b1.
-        3. Loop 2: `min_preference` is `pref_b` (0 seats).
-        4. `if not min_seats:` block is triggered.
-        5. `NotEnoughSeatError` is raised.
-        """
-        self.exam.unassigned_students = {self.s_b1, self.s_b2}
-        self.exam.unassigned_seats = {self.seat_b1}
-
-        # Mock the initial grouping
-        mock_arr_to_dict.side_effect = [
-            # First call inside assign_students
-            {self.pref_b: [self.s_b1, self.s_b2]},
-            # Second call inside the error-raising block
-            {self.pref_b: [self.s_b1, self.s_b2]}
-        ]
-
-        # Loop 1: picks s_b1, then seat_b1
-        mock_random_choice.side_effect = [self.s_b1, self.seat_b1]
+    def test_assign_not_enough_seats_error(self):
+        s_b1, s_b2 = _student('s_b1', wants={'B'}), _student('s_b2', wants={'B'})
+        exam = _exam([s_b1, s_b2], [_seat('seat_b1', {'B'}, self.room1), _seat('seat_a1', {'A'}, self.room1)])
 
         with self.assertRaises(NotEnoughSeatError) as cm:
-            assign_students(self.exam)
+            assign_students(exam)
 
-        # Check that the error was raised with the correct info
-        self.assertEqual(cm.exception.preference, self.pref_b)
-        self.assertIn(self.s_b1, cm.exception.students)
-        self.assertIn(self.s_b2, cm.exception.students)
+        self.assertEqual(cm.exception.preference, Preference({'B'}, set(), set(), set()))
+        self.assertCountEqual(cm.exception.students, [s_b1, s_b2])
+
+    def test_overlapping_preferences_that_trip_up_greedy(self):
+        """
+        One student wants an aisle seat (x or y); three want the left-handed seats (x, z, w). The aisle
+        student has fewer seats that fit, so goes first, and half the time takes x, which a left-handed
+        student needs. Every run must still find the one seating that works.
+        """
+        x = _seat('x', {'aisle', 'left'}, self.room1)
+        y = _seat('y', {'aisle'}, self.room1)
+        z = _seat('z', {'left'}, self.room1)
+        w = _seat('w', {'left'}, self.room2)
+        aisle = _student('aisle', wants={'aisle'})
+        lefties = [_student(f'left{i}', wants={'left'}) for i in range(3)]
+        exam = _exam([aisle, *lefties], [x, y, z, w])
+        for _ in range(50):
+            assignments = assign_students(exam)
+            _check_valid(self, exam, assignments)
+            self.assertIn((aisle, y), assignments)
+
+    def test_finds_a_seating_whenever_one_exists(self):
+        """Random small exams with overlapping preferences, checked against brute force."""
+        rng = random.Random(1234)
+        attrs = ['a', 'b', 'c']
+        rooms = [self.room1, self.room2]
+        for trial in range(400):
+            seats = [_seat(f'seat{i}', {x for x in attrs if rng.random() < 0.4}, rng.choice(rooms))
+                     for i in range(rng.randint(1, 7))]
+            students = []
+            for i in range(rng.randint(1, len(seats))):
+                kind = rng.random()
+                students.append(_student(
+                    f'student{i}',
+                    wants={rng.choice(attrs)} if kind < 0.5 else set(),
+                    avoids={rng.choice(attrs)} if 0.5 <= kind < 0.7 else set(),
+                    room_wants={str(rng.choice(rooms).id)} if 0.7 <= kind < 0.85 else set(),
+                    room_avoids={str(rng.choice(rooms).id)} if kind >= 0.85 else set()))
+            exam = _exam(students, seats)
+            with self.subTest(trial=trial):
+                if _seating_exists(students, seats):
+                    _check_valid(self, exam, assign_students(exam))
+                else:
+                    with self.assertRaises(NotEnoughSeatError):
+                        assign_students(exam)
+
+    def test_seats_are_drawn_at_random(self):
+        """With spare seats, every seat that fits gets used some of the time, not just one class of them."""
+        seats = [_seat(f'plain{i}', set(), self.room1) for i in range(3)] + \
+            [_seat(f'left{i}', {'left'}, self.room2) for i in range(3)]
+        students = [_student(f'student{i}') for i in range(2)] + [_student('lefty', wants={'left'})]
+        exam = _exam(students, seats)
+        used = set()
+        for _ in range(200):
+            assignments = assign_students(exam)
+            _check_valid(self, exam, assignments)
+            used |= {seat.name for _, seat in assignments}
+        self.assertEqual(used, {seat.name for seat in seats})
 
 
 @patch('server.services.core.assign.SeatAssignment', MockSeatAssignment)
