@@ -17,14 +17,14 @@ class TestGetSpreadsheetService(unittest.TestCase):
     """Tests building the Sheets client from each credential type."""
 
     def setUp(self):
-        google._get_spreadsheet_service.cache_clear()
+        google._get_credentials.cache_clear()
         self.app = create_app(_TestingConfig)
         context = self.app.app_context()
         context.push()
         self.addCleanup(context.pop)
 
     def tearDown(self):
-        google._get_spreadsheet_service.cache_clear()
+        google._get_credentials.cache_clear()
 
     @patch('server.services.google.build')
     @patch('server.services.google.service_account.Credentials')
@@ -33,7 +33,8 @@ class TestGetSpreadsheetService(unittest.TestCase):
             service = google._get_spreadsheet_service()
         mock_creds.from_service_account_file.assert_called_once_with('sa.json', scopes=ANY)
         mock_build.assert_called_once_with(
-            'sheets', 'v4', credentials=mock_creds.from_service_account_file.return_value)
+            'sheets', 'v4', credentials=mock_creds.from_service_account_file.return_value,
+            cache_discovery=False)
         self.assertIs(service, mock_build.return_value)
 
     @patch('server.services.google.build')
@@ -58,7 +59,8 @@ class TestGetSpreadsheetService(unittest.TestCase):
         mock_default.assert_called_once_with(scopes=['https://www.googleapis.com/auth/spreadsheets.readonly'])
         mock_creds.from_service_account_file.assert_not_called()
         mock_creds.from_service_account_info.assert_not_called()
-        mock_build.assert_called_once_with('sheets', 'v4', credentials=runtime_credentials)
+        mock_build.assert_called_once_with('sheets', 'v4', credentials=runtime_credentials,
+                                           cache_discovery=False)
         self.assertIs(service, mock_build.return_value)
 
     def test_invalid_cred_type(self):
@@ -77,12 +79,15 @@ class TestGetSpreadsheetService(unittest.TestCase):
 
     @patch('server.services.google.build')
     @patch('server.services.google.service_account.Credentials')
-    def test_service_is_cached(self, mock_creds, mock_build):
+    def test_credentials_cached_but_client_built_per_call(self, mock_creds, mock_build):
+        # one client per call, since httplib2 isn't thread-safe; the credentials are loaded once
+        mock_build.side_effect = lambda *args, **kwargs: MagicMock()
         with patch.dict(self.app.config, {'GCP_SA_CRED_TYPE': 'file'}):
             first = google._get_spreadsheet_service()
             second = google._get_spreadsheet_service()
-        self.assertIs(first, second)
-        mock_build.assert_called_once()
+        self.assertIsNot(first, second)
+        self.assertEqual(mock_build.call_count, 2)
+        mock_creds.from_service_account_file.assert_called_once()
 
 
 def _http_error():

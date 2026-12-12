@@ -19,6 +19,7 @@ from server.forms import ChooseCourseOfferingForm
 from server.typings.exception import DataValidationError, GcpError
 
 EXAM_URL = '/offerings/1234567/exams/midterm1'
+MASTER_SHEET_URL = 'https://docs.google.com/spreadsheets/d/master/edit'
 SECRET = 'INSERT INTO students (email) VALUES (oski@berkeley.edu) -- db.internal:5432'
 
 pytestmark = pytest.mark.app_config(WTF_CSRF_ENABLED=False)
@@ -392,6 +393,7 @@ def test_imported_room_says_it_was_imported(staff):
     assert _flashes(staff) == [('success', "Imported room 'Cory 277'.")]
 
 
+@pytest.mark.app_config(MASTER_ROOM_SHEET_URL=MASTER_SHEET_URL)
 def test_master_sheet_rooms_say_how_many_were_imported(staff, monkeypatch):
     monkeypatch.setattr(server.views, 'get_spreadsheet_tabs', lambda url: ['Cory 277', 'Wheeler 150'])
     monkeypatch.setattr(server.views, 'get_room_from_google_spreadsheet',
@@ -423,6 +425,7 @@ def test_custom_sheet_room_is_saved(staff, monkeypatch):
     assert Room.query.filter_by(exam_id=1, display_name='Cory 277').count() == 1
 
 
+@pytest.mark.app_config(MASTER_ROOM_SHEET_URL=MASTER_SHEET_URL)
 def test_master_sheet_rooms_report_each_failure(staff, monkeypatch):
     monkeypatch.setattr(server.views, 'get_spreadsheet_tabs', lambda url: ['Cory 277', 'Wheeler 150'])
 
@@ -488,6 +491,7 @@ def test_hiding_reports_success_without_the_database(staff, monkeypatch):
                                            ' import it again from Canvas to show it again.')]
 
 
+@pytest.mark.app_config(MASTER_ROOM_SHEET_URL=MASTER_SHEET_URL)
 def test_failed_room_lookup_does_not_fail_the_next_rooms(staff, monkeypatch):
     # on Postgres a failed statement aborts the transaction until a rollback
     monkeypatch.setattr(server.views, 'get_spreadsheet_tabs', lambda url: ['Cory 277', 'Wheeler 150'])

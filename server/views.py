@@ -63,6 +63,28 @@ def _flash_unexpected_error(action):
 
 SAVED, DUPLICATE, FAILED = 'saved', 'duplicate', 'failed'
 
+# how many names a message lists before "and N more"
+LISTED_IN_MESSAGE = 10
+
+
+def _some_of(items, limit=LISTED_IN_MESSAGE):
+    """
+    Up to `limit` of `items` for a message, sorted, then how many more there are: 'a, b and 3 more'.
+    Messages are kept in the session cookie until shown, and a browser drops a cookie over 4 KB, so a
+    message naming every student of a large class would never be shown.
+    """
+    items = sorted(str(item) for item in items)
+    listed = ', '.join(items[:limit])
+    return f'{listed} and {len(items) - limit} more' if len(items) > limit else listed
+
+
+def _flash_skipped_courses(skipped):
+    """Says which of the user's Canvas courses were left out, for missing a name, code or start date."""
+    if skipped:
+        names = [getattr(course, 'name', None) or f"course {getattr(course, 'id', '?')}" for course in skipped]
+        flash(f"Skipped {len(skipped)} Canvas {'course' if len(skipped) == 1 else 'courses'} without a name, "
+              f"code or start date: {_some_of(names)}", 'warning')
+
 
 def _commit_or_flash(action, find_duplicate=None, duplicate_message=None):
     """Commits, or rolls back and says why it couldn't (see _commit), and returns whether it committed."""
@@ -188,8 +210,7 @@ def add_offerings():
         Offering.canvas_id.in_(staff_offering_ids_wanted)).with_entities(Offering.canvas_id)])
     staff_offering_ids_not_existing = set(staff_offering_ids_wanted) - staff_offering_ids_existing \
         | set(hidden_offerings)
-    if skipped:
-        flash("Skipped invalid courses from Canvas: " + str([s.__dict__ for s in skipped]), 'warning')
+    _flash_skipped_courses(skipped)
     if not staff_offering_ids_not_existing:
         flash("No more new courses to import.", 'info')
         return redirect(url_for('views.offerings'))
@@ -447,18 +468,41 @@ def _save_new_room(room, say_so=True):
     return saved
 
 
+def _master_sheet_tabs():
+    """
+    The master room sheet's tabs, one per room, and None; or no tabs, and why they can't be listed.
+    The page's other ways to import a room don't need the sheet, so it still works without it.
+    """
+    url = current_app.config.get('MASTER_ROOM_SHEET_URL')
+    if not url:
+        return [], "No master room sheet is set up for Seating, so import the room another way."
+    try:
+        return get_spreadsheet_tabs(url), None
+    except GcpError as e:
+        # written for users: the sheet isn't shared with Seating, or Google refused
+        current_app.logger.warning("Couldn't list the master room sheet's tabs: %s", e)
+        return [], f"Couldn't read the master room sheet ({e}), so import the room another way."
+    except Exception:
+        ref = secrets.token_hex(4)
+        current_app.logger.exception("Couldn't list the master room sheet's tabs (ref %s)", ref)
+        return [], (f"Couldn't read the master room sheet due to an unexpected error (ref {ref}), "
+                    "so import the room another way.")
+
+
 @bp.route('/<exam:exam>/rooms/import/')
 def import_room(exam):
     """
     Path: /offerings/<canvas_id>/exams/<exam_name>/rooms/import
     """
     new_form = RoomForm()
-    choose_form = ChooseRoomForm(room_list=get_spreadsheet_tabs(current_app.config.get('MASTER_ROOM_SHEET_URL')))
+    tabs, master_sheet_problem = _master_sheet_tabs()
+    choose_form = ChooseRoomForm(room_list=tabs)
     upload_form = UploadRoomForm()
     return render_template('new_room.html',
                            exam=exam, new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'))
+                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'),
+                           master_sheet_problem=master_sheet_problem)
 
 
 @bp.route('/<exam:exam>/rooms/import/from_custom_sheet/', methods=['GET', 'POST'])
@@ -496,9 +540,13 @@ def import_room_from_master_sheet(exam):
     # a failed save rolls back, which expires the exam
     exam_url = url_for('views.exam', exam=exam)
     new_form = RoomForm()
-    choose_form = ChooseRoomForm(room_list=get_spreadsheet_tabs(current_app.config.get('MASTER_ROOM_SHEET_URL')))
+    tabs, master_sheet_problem = _master_sheet_tabs()
+    choose_form = ChooseRoomForm(room_list=tabs)
     upload_form = UploadRoomForm()
-    if choose_form.validate_on_submit():
+    if master_sheet_problem:
+        # without its tabs, every room chosen would be refused as not a choice: say why instead
+        flash(master_sheet_problem, 'error')
+    elif choose_form.validate_on_submit():
         # one message for all the rooms imported: flashes are kept in the session cookie, which is small
         imported = 0
         for r in choose_form.rooms.data:
@@ -519,7 +567,8 @@ def import_room_from_master_sheet(exam):
                            exam=exam,
                            new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'))
+                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'),
+                           master_sheet_problem=master_sheet_problem)
 
 
 @bp.route('/<exam:exam>/rooms/import/from_csv_upload/', methods=['GET', 'POST'])
@@ -728,10 +777,10 @@ def _save_student_import(exam, prepared, roster_sids):
         f"Import done. {len(new_students)} new students, {len(updated_students)} updated students"
         f" {len(invalid_students)} invalid students. {len(removed_students)} students removed.", 'success')
     if removed_students:
-        flash(f"Removed students not in the import: {', '.join(student.name for student in removed_students)}",
+        flash(f"Removed students not in the import: {_some_of(student.name for student in removed_students)}",
               'warning')
     if updated_students:
-        flash(f"Updated students: {set_to_str([s.name for s in updated_students])}", 'warning')
+        flash(f"Updated students: {_some_of(s.name for s in updated_students)}", 'warning')
     if invalid_students:
         flash(describe_invalid_rows(invalid_students), 'error')
 
@@ -797,17 +846,19 @@ def delete_students(exam):
         if not form.use_all_emails.data:
             emails = [x for x in str_set_to_set(form.emails.data) if x]
             students = Student.query.filter(
-                Student.email.in_(emails) & (Student.exam_id == exam.id))
+                Student.email.in_(emails) & (Student.exam_id == exam.id)).all()
         else:
-            students = Student.query.filter_by(exam_id=exam.id)
+            emails = []
+            students = Student.query.filter_by(exam_id=exam.id).all()
         deleted = {student.email for student in students}
-        did_not_exist = set()
-        if not form.use_all_emails.data:
-            did_not_exist = set(emails) - deleted
-        students.delete(synchronize_session=False)
+        did_not_exist = set(emails) - deleted
+        # one by one rather than in a single DELETE, so that their seat assignments go with them
+        for student in students:
+            db.session.delete(student)
         db.session.commit()
         if not deleted and not did_not_exist:
-            abort(404, "No change has been made.")
+            flash("This exam has no students to delete." if form.use_all_emails.data
+                  else "Enter the emails of the students to delete.", 'warning')
     return render_template('delete_students.html',
                            exam=exam, form=form, deleted=deleted, did_not_exist=did_not_exist)
 
@@ -854,7 +905,6 @@ def export_students_as_csv(exam):
 def edit_student(exam_student):
     exam, student = exam_student
     form = EditStudentForm(room_list=exam.rooms)
-    edited, did_not_exist = set(), set()
     orig_wants_set = set(student.wants)
     orig_avoids_set = set(student.avoids)
     orig_room_wants_set = set(student.room_wants)
@@ -880,8 +930,7 @@ def edit_student(exam_student):
                 f"Want: {new_wants_set}\nAvoid: {new_avoids_set}\n"
                 f"Room Want: {new_room_wants_set}\nRoom Avoid: {new_room_avoids_set}", 'error')
             # the single- and multi-student edit pages share one template (edit_student.html is long gone)
-            return render_template('edit_students.html', exam=exam, form=form, edited=edited,
-                                   did_not_exist=did_not_exist, student=student)
+            return render_template('edit_students.html', exam=exam, form=form, student=student)
         student.wants = new_wants_set
         student.avoids = new_avoids_set
         student.room_wants = new_room_wants_set
@@ -900,65 +949,64 @@ def edit_student(exam_student):
     for field, errors in form.errors.items():
         for error in errors:
             flash("{}: {}".format(field, error), 'error')
-    return render_template('edit_students.html', exam=exam, form=form, edited=edited,
-                           did_not_exist=did_not_exist, student=student)
+    return render_template('edit_students.html', exam=exam, form=form, student=student)
 
 
 @bp.route('/<exam:exam>/students/edit', methods=['GET', 'POST'])
 def edit_students(exam):  # noqa: C901
     form = EditStudentsForm(room_list=exam.rooms)
-    edited, did_not_exist = set(), set()
     if form.validate_on_submit():
         if 'cancel' in request.form:
             return redirect(url_for('views.students', exam=exam))
+        new_wants_set = str_set_to_set(form.wants.data)
+        new_avoids_set = str_set_to_set(form.avoids.data)
+        new_room_wants_set = set(form.room_wants.data)
+        new_room_avoids_set = set(form.room_avoids.data)
+        # wants and avoids should not overlap
+        if not new_wants_set.isdisjoint(new_avoids_set) \
+                or not new_room_wants_set.isdisjoint(new_room_avoids_set):
+            flash(
+                "Wants and avoids should not overlap.\n"
+                f"Want: {new_wants_set}\nAvoid: {new_avoids_set}\n"
+                f"Room Want: {new_room_wants_set}\nRoom Avoid: {new_room_avoids_set}", 'error')
+            return render_template('edit_students.html', exam=exam, form=form, student=None)
         if not form.use_all_emails.data:
-            emails = list(str_set_to_set(form.emails.data))
+            emails = [x for x in str_set_to_set(form.emails.data) if x]
             students_query = Student.query.filter(
                 Student.email.in_(emails) & (Student.exam_id == exam.id))
         else:
+            emails = []
             students_query = Student.query.filter_by(exam_id=exam.id)
         students = students_query.options(joinedload(Student.assignment)).all()
         edited = {student.email for student in students}
-        did_not_exist = set()
-        if not form.use_all_emails.data:
-            did_not_exist = set(emails) - edited
+        did_not_exist = set(emails) - edited
         if not edited and not did_not_exist:
-            abort(404, "No change has been made.")
+            flash("This exam has no students to edit." if form.use_all_emails.data
+                  else "Enter the emails of the students to edit.", 'warning')
+            return render_template('edit_students.html', exam=exam, form=form, student=None)
         for student in students:
-            new_wants_set = str_set_to_set(form.wants.data)
-            new_avoids_set = str_set_to_set(form.avoids.data)
-            new_room_wants_set = set(form.room_wants.data)
-            new_room_avoids_set = set(form.room_avoids.data)
-            # wants and avoids should not overlap
-            if not new_wants_set.isdisjoint(new_avoids_set) \
-                    or not new_room_wants_set.isdisjoint(new_room_avoids_set):
-                flash(
-                    "Wants and avoids should not overlap.\n"
-                    f"Want: {new_wants_set}\nAvoid: {new_avoids_set}\n"
-                    f"Room Want: {new_room_wants_set}\nRoom Avoid: {new_room_avoids_set}", 'error')
-                return render_template('edit_students.html', exam=exam, form=form)
-            orig_wants_set = set(student.wants)
-            orig_avoids_set = set(student.avoids)
-            orig_room_wants_set = set(student.room_wants)
-            orig_room_avoids_set = set(student.room_avoids)
+            # if wants or avoids changed, delete original assignment
+            # we need to compare sets because order does not matter
+            if set(student.wants) != new_wants_set \
+                    or set(student.avoids) != new_avoids_set \
+                    or set(student.room_wants) != new_room_wants_set \
+                    or set(student.room_avoids) != new_room_avoids_set:
+                student.unassign()
             student.wants = new_wants_set
             student.avoids = new_avoids_set
             student.room_wants = new_room_wants_set
             student.room_avoids = new_room_avoids_set
-            # if wants or avoids changed, delete original assignment
-            # we need to compare sets because order does not matter
-            if orig_wants_set != new_wants_set \
-                    or orig_avoids_set != new_avoids_set \
-                    or orig_room_wants_set != new_room_wants_set \
-                    or orig_room_avoids_set != new_room_avoids_set:
-                if student.assignment:
-                    db.session.delete(student.assignment)
         db.session.commit()
+        if edited:
+            flash(f"Updated {len(edited)} students: {_some_of(edited)}", 'success')
+        if did_not_exist:
+            flash(f"No student has these emails: {_some_of(did_not_exist)}", 'warning')
+        # redirect, so that refreshing the page doesn't submit the edit again
+        return redirect(url_for('views.students', exam=exam))
     for field, errors in form.errors.items():
         for error in errors:
             flash("{}: {}".format(field, error), 'error')
-    return render_template('edit_students.html', exam=exam, form=form, edited=edited,
-                           did_not_exist=did_not_exist, student=None)
+    return render_template('edit_students.html', exam=exam, form=form, student=None)
 
 
 @bp.route('/<exam_student:exam_student>/delete', methods=['POST'])
@@ -1007,7 +1055,9 @@ def _assign_all(exam, reassign):
     except Exception:
         _flash_unexpected_error(action)
         return
-    if _commit_or_flash(action):
+    # a duplicate is a seat or student another request (a double click, another staff member) assigned
+    # meanwhile; the rollback keeps a reassignment's old seats too
+    if _commit_or_flash(action, *_bulk_assignment_clash(assignments, reassign)):
         flash(f"Successfully assigned {len(assignments)} students.", 'success')
 
 
@@ -1027,6 +1077,41 @@ def assign(exam):
     return render_template('assign.html', exam=exam, form=form)
 
 
+def _bulk_assignment_clash(assignments, reassign):
+    """
+    What _commit_or_flash needs to tell a failed commit of `assignments` that clashed with seats
+    another request (a double click, another staff member) gave out meanwhile.
+    """
+    if reassign:
+        # the rollback gave everyone their old seat back, so any of theirs would look like a clash: a
+        # broken constraint here can only be another request's seats, saved since the delete was read
+        return (lambda: True,
+                lambda _: "Seats were changed by another request at the same time, so nothing was saved: "
+                          "everyone keeps the seat they had. Check the students below, then reassign again.")
+    student_ids = [assignment.student.id for assignment in assignments]
+    seat_ids = [assignment.seat.id for assignment in assignments]
+    return (lambda: SeatAssignment.query.filter(
+                SeatAssignment.student_id.in_(student_ids) | SeatAssignment.seat_id.in_(seat_ids)).first(),
+            lambda _: "Seats were assigned by another request at the same time, so none of these were saved: "
+                      "check the students below, then assign again if any still need a seat.")
+
+
+def _single_assignment_clash(student_id, seat_id, old_seat_id):
+    """
+    After a failed commit, what another request saved that a student's new seat clashed with: someone
+    else in the seat, or the student given another seat. The rollback put back the student's old
+    seat, old_seat_id, which is no clash.
+    """
+    taken = SeatAssignment.query.filter(SeatAssignment.seat_id == seat_id,
+                                        SeatAssignment.student_id != student_id).first()
+    if taken:
+        return taken
+    elsewhere = SeatAssignment.query.filter(SeatAssignment.student_id == student_id)
+    if old_seat_id is not None:
+        elsewhere = elsewhere.filter(SeatAssignment.seat_id != old_seat_id)
+    return elsewhere.first()
+
+
 @bp.route('/<exam_student:exam_student>/assign/', methods=['GET', 'POST'])
 def assign_student(exam_student):
     form = AssignSingleForm()
@@ -1042,18 +1127,32 @@ def assign_student(exam_student):
                     flash(f"No assignment to delete for {student.name}.", 'warning')
                 return redirect(url_for('views.students', exam=exam))
             chosen_seat = Seat.query.filter_by(id=form.seat_id.data).first_or_404() if form.seat_id.data != "" else None
-            old_assignment = None
-            if student.assignment:
-                old_assignment = student.assignment
-            assignment = assign_single_student(exam, student, chosen_seat, ignore_restrictions=form.ignore_restrictions.data)
-            if old_assignment:
-                db.session.delete(old_assignment)
+            # read before a rollback expires them
+            name, student_id, students_url = student.name, student.id, url_for('views.students', exam=exam)
+            old_seat_id = student.assignment.seat_id if student.assignment else None
+            # the old seat goes first: a student has one assignment, and the new one is made with the student.
+            # (If another request has already deleted it, SQLAlchemy only warns; if that request gave them
+            # another seat, the commit below finds it.)
+            student.unassign()
+            db.session.flush()
+            # a seat picked for them is never the one they're moving out of
+            assignment = assign_single_student(exam, student, chosen_seat, ignore_restrictions=form.ignore_restrictions.data,
+                                               other_than=old_seat_id)
             db.session.add(assignment)
-            db.session.commit()
-            flash(f"Successfully assigned {student.name}.", 'success')
+            seat_id = assignment.seat.id
         except SeatAssignmentError as e:
+            _rollback_quietly()
             flash(str(e), 'error')
-        return redirect(url_for('views.students', exam=exam))
+            return redirect(url_for('views.students', exam=exam))
+        # a duplicate is the seat, or the student, given a seat by someone else since this page was loaded
+        if _commit_or_flash(
+                f"assign {name}",
+                lambda: _single_assignment_clash(student_id, seat_id, old_seat_id),
+                lambda clash: f"Couldn't assign {name}: " + (
+                    f"they were just given seat {clash.seat.display_name}." if clash.student_id == student_id
+                    else f"that seat was just given to {clash.student.name}.")):
+            flash(f"Successfully assigned {name}.", 'success')
+        return redirect(students_url)
     # The page draws every room with every seat's occupant, so load all of it up front
     # instead of one query per seat (assignment) plus one per occupied seat (student).
     rooms = Room.query.filter_by(exam_id=exam.id).options(
@@ -1156,7 +1255,7 @@ def email_all_students(exam):
         if successful_emails:
             flash(f"Successfully emailed {len(successful_emails)} students.", 'success')
         if failed_emails:
-            flash(f"Failed to email students: {set_to_str(failed_emails)}", 'error')
+            flash(f"Failed to email students: {_some_of(failed_emails)}", 'error')
         if not successful_emails and not failed_emails:
             flash("No email sent.", 'warning')
         return redirect(url_for('views.students', exam=exam))
@@ -1215,7 +1314,7 @@ def email_single_student(exam_student):
         if successful_emails:
             flash(f"Successfully emailed {len(successful_emails)} students.", 'success')
         if failed_emails:
-            flash(f"Failed to email students: {set_to_str(failed_emails)}", 'error')
+            flash(f"Failed to email students: {_some_of(failed_emails)}", 'error')
         if not successful_emails and not failed_emails:
             flash("No email sent.", 'warning')
         return redirect(url_for('views.students', exam=exam))

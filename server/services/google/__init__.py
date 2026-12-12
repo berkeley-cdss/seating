@@ -15,9 +15,9 @@ from googleapiclient.discovery import build
 
 
 @cache
-def _get_spreadsheet_service():
+def _get_credentials():
     """
-    Returns an authorized API client service for Google Sheets API.
+    Returns the credentials for the Google Sheets API, loaded once per process.
     """
     SCOPES = ['https://www.googleapis.com/auth/spreadsheets.readonly']
     cred_type = current_app.config.get('GCP_SA_CRED_TYPE')
@@ -38,7 +38,18 @@ def _get_spreadsheet_service():
         raise GcpError('Invalid GCP_SA_CRED_TYPE')
     if not credentials:
         raise GcpError('Invalid GCP credentials')
-    return build('sheets', 'v4', credentials=credentials)
+    return credentials
+
+
+def _get_spreadsheet_service():
+    """
+    Returns an authorized API client service for Google Sheets API.
+
+    Built on each call rather than cached: the client's HTTP layer (httplib2) isn't thread-safe,
+    and gunicorn serves requests from several threads. The credentials are shared, and building
+    is cheap because the Sheets API description ships with the library.
+    """
+    return build('sheets', 'v4', credentials=_get_credentials(), cache_discovery=False)
 
 
 def _get_spreadsheet_id(sheet_url):

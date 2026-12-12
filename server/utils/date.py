@@ -1,3 +1,13 @@
+"""
+Dates are stored as strings like 2026-12-14T19:00:00Z, and the trailing Z does not always mean UTC.
+
+- Offering.start_at comes from Canvas and really is UTC.
+- Room.start_at is the wall-clock time staff typed into the form (Pacific time), with a Z
+  added. It is never converted: it is shown exactly as typed, which is correct today.
+
+Before treating a room's time as UTC (converting it to another zone, comparing it with
+now, or sending it to a calendar), store real UTC first, or the time will be off by 7-8 hours.
+"""
 from datetime import datetime
 
 

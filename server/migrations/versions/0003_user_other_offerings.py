@@ -1,7 +1,7 @@
 """Save the courses a user is in other than as staff or a student, for the offerings page.
 
-Revision ID: 0002_user_other_offerings
-Revises: 0001_baseline
+Revision ID: 0003_user_other_offerings
+Revises: 0002_unique_seat_assignments
 Create Date: 2026-12-10 12:00:00.000000
 
 Empty for users who signed in before this, until they sign in again or import courses. A database
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision = '0002_user_other_offerings'
-down_revision = '0001_baseline'
+revision = '0003_user_other_offerings'
+down_revision = '0002_unique_seat_assignments'
 branch_labels = None
 depends_on = None
 
