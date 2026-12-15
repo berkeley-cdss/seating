@@ -12,7 +12,7 @@ from alembic.script import ScriptDirectory
 from flask_migrate import upgrade
 
 import config
-from server.application import MIGRATIONS_DIR, create_app
+from server.application import CONTENT_SECURITY_POLICY, MIGRATIONS_DIR, create_app
 from server.models import db
 from server.services.auth import SIGNED_IN_AT_KEY
 
@@ -56,6 +56,15 @@ def test_preview_of_a_pr_with_a_migration_says_to_merge(checked_client, monkeypa
     message = response.get_data(as_text=True)
     assert f'This is a preview of PR #42, which adds a database migration ({HEAD}).' in message
     assert 'Merge the PR to see its changes on staging.' in message
+
+
+def test_refusal_has_the_security_headers(checked_client, monkeypatch):
+    """The check answers before Flask handles the request, so its after_request hooks never run."""
+    monkeypatch.setenv('PREVIEW_PR', '42')
+    response = checked_client.get('/')
+    assert response.status_code == 503
+    assert response.headers['Content-Security-Policy'] == CONTENT_SECURITY_POLICY
+    assert response.headers['X-Content-Type-Options'] == 'nosniff'
 
 
 def test_health_is_refused_too(checked_client, monkeypatch):

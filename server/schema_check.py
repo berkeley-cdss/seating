@@ -13,6 +13,7 @@ from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from flask import Response, current_app
 
+from server.application import add_security_headers
 from server.models import db
 
 # How long to trust a result, so most requests don't query the database for it.
@@ -88,7 +89,8 @@ def check_schema_before_requests(app, migrations_dir):
             with app.app_context():
                 problem = current_problem()
             if problem is not None:
-                return Response(problem, 503, content_type='text/plain; charset=utf-8')(environ, start_response)
+                response = add_security_headers(Response(problem, 503, content_type='text/plain; charset=utf-8'))
+                return response(environ, start_response)
         return wsgi_app(environ, start_response)
 
     app.wsgi_app = refuse_mismatched_schema
