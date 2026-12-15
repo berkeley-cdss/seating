@@ -22,6 +22,12 @@ Reject a deploy you won't approve before tagging again: a run waiting for approv
 
 Production uses the `seating` database on `production-cdss-web-apps-1`, which oh and sections share. The service runs as `seating-app@production-cdss-web-apps.iam.gserviceaccount.com`, and connects to the database as that account with IAM auth (`CLOUD_SQL_INSTANCE`, `DB_USER`, `DB_NAME`), so no database password is stored. `seating-app` can create tables in the database's `public` schema, and owns the tables it creates through migrations. It reads Google Sheets as that account too, and gets its secrets (`seating-*`) from Secret Manager in `production-cdss-web-apps`. `0001_baseline` creates any tables that are missing, so the first deploy's `flask db upgrade` builds an empty database.
 
+The first deploy creates the `seating` service private, so every visitor gets 403 until it is made public. The deployer can't change who may open the service, so run this once, by hand, after the first deploy:
+
+```
+gcloud run services add-iam-policy-binding seating --region=us-west1 --project=production-cdss-web-apps --member=allUsers --role=roles/run.invoker
+```
+
 ## Production Scaling
 
 The workflow's `flags` set production's scaling. Change them there, not in the Cloud Run console, because each deploy applies them again. Removing a flag doesn't reset it, because Cloud Run keeps settings a deploy doesn't mention. To undo one, set its new value (say `--min-instances=0`).

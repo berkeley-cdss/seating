@@ -25,14 +25,6 @@ env:
   # and the release, so rollbacks don't depend on staging keeping old images.
   RELEASE_IMAGE: us-west1-docker.pkg.dev/production-cdss-web-apps/seating/seating
 
-# One production deploy at a time; a newer one waits instead of cancelling a deploy
-# mid-way. A run waiting for approval holds its place, so reject a deploy you
-# won't approve before tagging again: GitHub keeps one waiting run per group, so
-# a third tag would silently cancel the second's run.
-concurrency:
-  group: production-seating
-  cancel-in-progress: false
-
 jobs:
   # Runs before the approval request, so a tag that can't be deployed never asks for one.
   check-tag:
@@ -50,6 +42,15 @@ jobs:
   deploy:
     needs: check-tag
     runs-on: ubuntu-latest
+    # One production deploy at a time; a newer one waits instead of cancelling a
+    # deploy mid-way. A run waiting for approval holds its place, so reject a
+    # deploy you won't approve before tagging again: GitHub keeps one waiting run
+    # per group, so a third tag would silently cancel the second's run. Set on
+    # this job, not the workflow, so a run check-tag refuses (say "Run workflow"
+    # left on main) never joins the queue and can't cancel a waiting release.
+    concurrency:
+      group: production-seating
+      cancel-in-progress: false
     environment:
       name: production
       url: ${{ steps.deploy.outputs.url }}
@@ -59,6 +60,18 @@ jobs:
       # credentials. Only this job needs it, so check-tag can't mint a token.
       id-token: write
     steps:
+      # A manual run doesn't run migrations (RUN_MIGRATIONS below), so it can only
+      # deploy code whose migrations the database already has. Production's ready
+      # revision says which commit's migrations those are: the deploy action
+      # labels every revision with its commit-sha.
+      # Checks out before auth, which writes its credentials file into the
+      # workspace: checkout empties a workspace that isn't a git repository.
+      - name: Check out the history, for the migration check
+        if: github.event_name != 'push'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - id: auth
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
@@ -67,16 +80,6 @@ jobs:
 
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
-
-      # A manual run doesn't run migrations (RUN_MIGRATIONS below), so it can only
-      # deploy code whose migrations the database already has. Production's ready
-      # revision says which commit's migrations those are: the deploy action
-      # labels every revision with its commit-sha.
-      - name: Check out the history, for the migration check
-        if: github.event_name != 'push'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Check the database has this tag's migrations
         if: github.event_name != 'push'

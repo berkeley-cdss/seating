@@ -75,12 +75,14 @@ def test_preview_older_than_the_database_says_to_merge_main(checked_client, monk
     assert "Merge main into the PR's branch" in message
 
 
-def test_database_ahead_outside_previews(checked_client, monkeypatch):
+def test_database_ahead_outside_previews_is_served_with_a_warning(checked_app, checked_client, monkeypatch):
+    """The old version keeps serving while a deploy migrates, and after a rollback."""
     upgrade()
     set_revision('0099_from_main')
     monkeypatch.delenv('PREVIEW_PR', raising=False)
-    message = checked_client.get('/').get_data(as_text=True)
-    assert "The database is at migration 0099_from_main, which this version of Seating doesn't have." in message
+    with patch.object(checked_app.logger, 'warning') as warning:
+        assert checked_client.get('/health/').status_code == 200
+    assert '0099_from_main' in warning.call_args.args
 
 
 def test_outside_previews_says_to_upgrade(checked_client, monkeypatch):
