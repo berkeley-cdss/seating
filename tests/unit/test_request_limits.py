@@ -22,7 +22,7 @@ def test_a_slow_c1c_shows_the_placeholder_photo(app, monkeypatch):
         raise requests.Timeout()
     monkeypatch.setattr(requests, 'request', time_out)
     with app.app_context():
-        client = c1c.C1C(None, 'https://c1c.example.edu', 'user', 'password')
+        client = c1c.C1C('https://c1c.example.edu', 'user', 'password')
         assert client.get_student_photo('12345678') is None
     assert calls[0]['timeout'] == c1c.TIMEOUT
 

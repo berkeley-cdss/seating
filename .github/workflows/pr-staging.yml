@@ -106,8 +106,6 @@ jobs:
             CANVAS_CLIENT_SECRET=seating-canvas-client-secret:latest
             C1C_API_USERNAME=seating-c1c-api-username:latest
             C1C_API_PASSWORD=seating-c1c-api-password:latest
-            C1C_PROXY_URL=seating-c1c-proxy-url:latest
-            FIXIE_URL=seating-fixie-url:latest
             EMAIL_PASSWORD=seating-email-password:latest
             SECRET_KEY=seating-secret-key:latest
 
