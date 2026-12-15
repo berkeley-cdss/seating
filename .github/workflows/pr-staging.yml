@@ -69,11 +69,17 @@ jobs:
           service: preview-seating-pr-${{ github.event.number }}
           region: us-west1
           source: .
-          flags: '--allow-unauthenticated --service-account=seating-run@staging-cdss-web-apps.iam.gserviceaccount.com --add-cloudsql-instances=staging-cdss-web-apps:us-west1:staging-cdss-web-apps-2 --max-instances=3'
+          flags: '--allow-unauthenticated --service-account=seating-run@staging-cdss-web-apps.iam.gserviceaccount.com --clear-cloudsql-instances --max-instances=3'
           # GCP_SA_CRED_TYPE=runtime: Google Sheets are read as the account the preview runs as
           # (seating-run, set by --service-account above), so no key is stored or passed.
           # PREVIEW_PR lets the app explain that a PR adding a migration can't run as a preview.
           # RUN_MIGRATIONS is never set here: previews share the staging database.
+          # CLOUD_SQL_INSTANCE, DB_USER, DB_NAME: Cloud SQL IAM database auth as seating-run,
+          # the account the preview runs as; no password. The overwrite strategies below, and
+          # --clear-cloudsql-instances, drop the DATABASE_URL secret and /cloudsql socket that a
+          # preview deployed before this kept: this file is a preview's whole configuration.
+          env_vars_update_strategy: overwrite
+          secrets_update_strategy: overwrite
           env_vars: |
             FLASK_APP=server.main
             FLASK_ENV=staging
@@ -90,6 +96,9 @@ jobs:
             EMAIL_SENDER=seamless-learning@berkeley.edu
             EMAIL_USERNAME=svc-bcop-seamless-learning
             GCP_SA_CRED_TYPE=runtime
+            CLOUD_SQL_INSTANCE=staging-cdss-web-apps:us-west1:staging-cdss-web-apps-2
+            DB_USER=seating-run@staging-cdss-web-apps.iam
+            DB_NAME=seating
             GCP_SA_EMAIL=seating-run@staging-cdss-web-apps.iam.gserviceaccount.com
             MASTER_ROOM_SHEET_URL=https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA/edit?usp=sharing
           secrets: |
@@ -100,7 +109,6 @@ jobs:
             C1C_PROXY_URL=seating-c1c-proxy-url:latest
             FIXIE_URL=seating-fixie-url:latest
             EMAIL_PASSWORD=seating-email-password:latest
-            DATABASE_URL=seating-database-url:latest
             SECRET_KEY=seating-secret-key:latest
 
       - name: Allow Unauthenticated Access (allUsers)
