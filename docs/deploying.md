@@ -32,17 +32,44 @@ Reject a deploy you won't approve before tagging again: a run waiting for approv
 
 Production uses the `seating` database on `production-cdss-web-apps-1`, which oh and sections share. The service runs as `seating-app@production-cdss-web-apps.iam.gserviceaccount.com`, and connects to the database as that account with IAM auth (`CLOUD_SQL_INSTANCE`, `DB_USER`, `DB_NAME`), so no database password is stored. `seating-app` can create tables in the database's `public` schema, and owns the tables it creates through migrations. It reads Google Sheets as that account too, and gets its secrets (`seating-*`) from Secret Manager in `production-cdss-web-apps`. `0001_baseline` creates any tables that are missing, so the first deploy's `flask db upgrade` builds an empty database.
 
-All of production's outbound traffic goes through the `cdss-web-apps-vpc` network (subnet `cloud-run-us-west1`), whose Cloud NAT gives it the fixed IP that C1C allows, so photos load without a proxy. Staging and PR previews don't go through it, so their C1C requests fail and photos show the placeholder. To deploy into that subnet, the deployer (`seating-gh-actions-deployer`) has `roles/compute.networkUser` on it, granted once by hand:
+All of production's outbound traffic goes through the `cdss-web-apps-vpc` network (subnet `cloud-run-us-west1`), whose Cloud NAT gives it the fixed IP that C1C allows, so photos load without a proxy. Staging and PR previews don't go through it, so their C1C requests fail and photos show the placeholder. To deploy into that subnet, the deployer needs `roles/compute.networkUser` on it (see below).
 
-```
-gcloud compute networks subnets add-iam-policy-binding cloud-run-us-west1 --region=us-west1 --project=production-cdss-web-apps --member=serviceAccount:seating-gh-actions-deployer@production-cdss-web-apps.iam.gserviceaccount.com --role=roles/compute.networkUser
-```
+### One-Time Setup
 
-The first deploy creates the `seating` service private, so every visitor gets 403 until it is made public. The deployer can't change who may open the service, so run this once, by hand, after the first deploy:
+The workflow can't grant itself access, so these were done once, by hand. Production doesn't deploy, or can't be opened, without any one of them. sections and oh have the same setup under their own names. Redo a step only for a new project, account, secret or service.
 
-```
-gcloud run services add-iam-policy-binding seating --region=us-west1 --project=production-cdss-web-apps --member=allUsers --role=roles/run.invoker
-```
+1. **GitHub sends the repository's immutable subject.** Google Cloud only lets the deployer be used by `repo:berkeley-cdss@54645544/seating@689092783:environment:production`, which names the org and repository by ID, so a repository later created under the same name can't use it. GitHub sends that form only once this repository setting is on; otherwise it sends `repo:berkeley-cdss/seating:...`, and the first `gcloud` command fails with `iam.serviceAccounts.getAccessToken` denied.
+
+   ```
+   gh api -X PUT repos/berkeley-cdss/seating/actions/oidc/customization/sub -F use_default=true -F use_immutable_subject=true
+   ```
+2. **Only the `production` environment can sign in as the deployer.**
+
+   ```
+   gcloud iam service-accounts add-iam-policy-binding seating-gh-actions-deployer@production-cdss-web-apps.iam.gserviceaccount.com --project=production-cdss-web-apps --role=roles/iam.workloadIdentityUser --member=principal://iam.googleapis.com/projects/272077945922/locations/global/workloadIdentityPools/github/subject/repo:berkeley-cdss@54645544/seating@689092783:environment:production
+   ```
+3. **The deployer can deploy the service, as `seating-app`, into the subnet.**
+
+   ```
+   gcloud projects add-iam-policy-binding production-cdss-web-apps --member=serviceAccount:seating-gh-actions-deployer@production-cdss-web-apps.iam.gserviceaccount.com --role=roles/run.developer --condition=None
+   gcloud iam service-accounts add-iam-policy-binding seating-app@production-cdss-web-apps.iam.gserviceaccount.com --project=production-cdss-web-apps --member=serviceAccount:seating-gh-actions-deployer@production-cdss-web-apps.iam.gserviceaccount.com --role=roles/iam.serviceAccountUser
+   gcloud compute networks subnets add-iam-policy-binding cloud-run-us-west1 --region=us-west1 --project=production-cdss-web-apps --member=serviceAccount:seating-gh-actions-deployer@production-cdss-web-apps.iam.gserviceaccount.com --role=roles/compute.networkUser
+   ```
+4. **`seating-app` can reach the database and read its secrets.** Without a secret, the deploy fails with "Permission denied on secret". Grant each new secret the workflow adds to `secrets` the same way.
+
+   ```
+   for role in roles/cloudsql.client roles/cloudsql.instanceUser; do
+     gcloud projects add-iam-policy-binding production-cdss-web-apps --member=serviceAccount:seating-app@production-cdss-web-apps.iam.gserviceaccount.com --role=$role --condition=None
+   done
+   for secret in seating-secret-key seating-canvas-client-id seating-canvas-client-secret seating-c1c-api-username seating-c1c-api-password seating-email-password; do
+     gcloud secrets add-iam-policy-binding $secret --project=production-cdss-web-apps --member=serviceAccount:seating-app@production-cdss-web-apps.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor
+   done
+   ```
+5. **Anyone can open the service.** The first deploy creates the `seating` service private, so every visitor gets 403 until this is run, after that deploy:
+
+   ```
+   gcloud run services add-iam-policy-binding seating --region=us-west1 --project=production-cdss-web-apps --member=allUsers --role=roles/run.invoker
+   ```
 
 ## Production Scaling
 
