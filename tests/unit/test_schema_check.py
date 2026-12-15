@@ -4,6 +4,8 @@ most often a PR preview whose PR adds a migration.
 """
 from unittest.mock import patch
 
+import time
+
 import pytest
 import sqlalchemy as sa
 from alembic.script import ScriptDirectory
@@ -12,6 +14,7 @@ from flask_migrate import upgrade
 import config
 from server.application import MIGRATIONS_DIR, create_app
 from server.models import db
+from server.services.auth import SIGNED_IN_AT_KEY
 
 HEAD = ScriptDirectory(MIGRATIONS_DIR).get_current_head()
 
@@ -105,6 +108,41 @@ def test_result_is_cached_briefly(checked_client):
 def test_unreachable_database_lets_the_request_through(checked_client):
     with patch('server.schema_check.schema_problem', side_effect=RuntimeError('no database')):
         assert checked_client.get('/health/').status_code == 200
+
+
+def test_failed_check_waits_before_trying_again(checked_client):
+    """So an unreachable database doesn't mean a failed check, and a stack trace, for every request."""
+    with patch('server.schema_check.time.monotonic', return_value=1000.0), \
+            patch('server.schema_check.schema_problem', side_effect=RuntimeError('no database')) as check:
+        checked_client.get('/health/')
+        checked_client.get('/health/')
+    assert check.call_count == 1
+    # tried again 10 seconds later, not after the usual minute
+    with patch('server.schema_check.time.monotonic', return_value=1010.0):
+        assert checked_client.get('/health/').status_code == 503
+
+
+def test_course_pages_are_refused_before_their_url_is_matched(checked_client, monkeypatch):
+    """The URL converters query the offering, exam or student while Flask matches the URL, before
+    any before_request hook. A table they use that doesn't match the code still gets the reason, not
+    a 500."""
+    upgrade()
+    with db.engine.begin() as connection:
+        connection.execute(sa.text(
+            "INSERT INTO users (id, name, canvas_id, staff_offerings, student_offerings, other_offerings) "
+            "VALUES (1, 'Staff', '1', '1', '', '')"))
+        # as if the PR's migration made the offerings table, so the database doesn't have it yet
+        connection.execute(sa.text('DROP TABLE offerings'))
+    set_revision(ScriptDirectory(MIGRATIONS_DIR).get_revision(HEAD).down_revision)
+    monkeypatch.setenv('PREVIEW_PR', '42')
+    with checked_client.session_transaction() as session:
+        session['_user_id'] = '1'
+        session['_fresh'] = True
+        session[SIGNED_IN_AT_KEY] = time.time()
+
+    response = checked_client.get('/offerings/1/')
+    assert response.status_code == 503
+    assert 'This is a preview of PR #42, which adds a database migration' in response.get_data(as_text=True)
 
 
 def test_testing_apps_are_not_checked(tmp_path):
