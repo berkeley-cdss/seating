@@ -20,7 +20,7 @@ A rollback runs the workflow as it was in the tag you choose, not as it is on `m
 
 Reject a deploy you won't approve before tagging again: a run waiting for approval holds up later ones.
 
-Production uses the `seating` database on `production-cdss-web-apps-1`, which oh and sections share. The service runs as `seating-app@production-cdss-web-apps.iam.gserviceaccount.com`, reads Google Sheets as that account, and gets its secrets (`seating-*`) from Secret Manager in `production-cdss-web-apps`. `0001_baseline` creates any tables that are missing, so the first deploy's `flask db upgrade` builds an empty database.
+Production uses the `seating` database on `production-cdss-web-apps-1`, which oh and sections share. The service runs as `seating-app@production-cdss-web-apps.iam.gserviceaccount.com`, and connects to the database as that account with IAM auth (`CLOUD_SQL_INSTANCE`, `DB_USER`, `DB_NAME`), so no database password is stored. `seating-app` can create tables in the database's `public` schema, and owns the tables it creates through migrations. It reads Google Sheets as that account too, and gets its secrets (`seating-*`) from Secret Manager in `production-cdss-web-apps`. `0001_baseline` creates any tables that are missing, so the first deploy's `flask db upgrade` builds an empty database.
 
 ## Production Scaling
 

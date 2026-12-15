@@ -208,7 +208,6 @@ jobs:
           # --min-instances=0) for one deploy instead.
           flags: >-
             --service-account=seating-app@production-cdss-web-apps.iam.gserviceaccount.com
-            --add-cloudsql-instances=production-cdss-web-apps:us-west1:production-cdss-web-apps-1
             --min-instances=1
             --max-instances=2
             --concurrency=8
@@ -228,9 +227,8 @@ jobs:
           #   (docs/deploying.md).
           # - GCP_SA_CRED_TYPE=runtime: Google Sheets are read as the service's own
           #   account (seating-app), so no key is stored or passed.
-          # - DATABASE_URL (a secret): the seating database on
-          #   production-cdss-web-apps-1, through the Cloud SQL socket that
-          #   --add-cloudsql-instances mounts.
+          # - CLOUD_SQL_INSTANCE, DB_USER, DB_NAME: Cloud SQL IAM database auth as
+          #   the service's own account; no password.
           env_vars: |
             FLASK_ENV=production
             RUN_MIGRATIONS=${{ github.event_name == 'push' }}
@@ -245,9 +243,11 @@ jobs:
             EMAIL_USERNAME=svc-bcop-seamless-learning
             GCP_SA_CRED_TYPE=runtime
             GCP_SA_EMAIL=seating-app@production-cdss-web-apps.iam.gserviceaccount.com
+            CLOUD_SQL_INSTANCE=production-cdss-web-apps:us-west1:production-cdss-web-apps-1
+            DB_USER=seating-app@production-cdss-web-apps.iam
+            DB_NAME=seating
             MASTER_ROOM_SHEET_URL=https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA/edit?usp=sharing
           secrets: |
-            DATABASE_URL=seating-database-url:latest
             SECRET_KEY=seating-secret-key:latest
             CANVAS_CLIENT_ID=seating-canvas-client-id:latest
             CANVAS_CLIENT_SECRET=seating-canvas-client-secret:latest
