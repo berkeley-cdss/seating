@@ -63,6 +63,13 @@ CONTENT_SECURITY_POLICY = '; '.join([
 ])
 
 
+def add_security_headers(response):
+    """Adds the headers every response carries, including the schema check's, which Flask never sees."""
+    response.headers.setdefault('Content-Security-Policy', CONTENT_SECURITY_POLICY)
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    return response
+
+
 def config_for_environment():
     """
     The config FLASK_ENV names. FLASK_ENV is required, as in sections, so a misconfigured
@@ -154,11 +161,7 @@ def create_app(config=None):
         """
         return redirect('/login')
 
-    @app.after_request
-    def set_security_headers(response):
-        response.headers.setdefault('Content-Security-Policy', CONTENT_SECURITY_POLICY)
-        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
-        return response
+    app.after_request(add_security_headers)
 
     app.jinja_env.filters.update(
         min=min,

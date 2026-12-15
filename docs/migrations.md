@@ -21,7 +21,7 @@ The first migration, `0001_baseline`, is the schema as it was when migrations we
 
 ## Migrations and PR Previews
 
-Seating checks that the database's migration matches the code's latest migration (`server/schema_check.py`). While they differ, every page and `/health/` returns 503 with the reason, rather than failing on the first query that uses a missing column. The check is repeated at most once a minute. Tests build their tables with `create_all`, so test apps skip it.
+Seating checks that the database's migration matches the code's latest migration (`server/schema_check.py`). While they differ, every page and `/health/` returns 503 with the reason, rather than failing on the first query that uses a missing column. The check runs before Flask matches the URL, since the URL converters already query the database, and is repeated at most once a minute. If the check itself fails (say the database is unreachable), requests are served and the check waits 10 seconds before trying again. Tests build their tables with `create_all`, so test apps skip it.
 
 Outside previews, a database that is *ahead* of the code is only logged as a warning, and the app keeps serving. That's the old version during a deploy, after the new version has migrated but before traffic moves to it, after a new version fails to start, or after a rollback. **Migrations should keep the previous version working:** add columns before code uses them, and remove them only once no deployed code does.
 

@@ -11,12 +11,15 @@ import time
 
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from flask import current_app, request
+from flask import Response, current_app
 
+from server.application import add_security_headers
 from server.models import db
 
 # How long to trust a result, so most requests don't query the database for it.
 CACHE_SECONDS = 60
+# How long to wait after the check itself fails (say the database is unreachable) before trying again.
+RETRY_SECONDS = 10
 
 
 def schema_problem(migrations_dir):
@@ -54,26 +57,40 @@ def schema_problem(migrations_dir):
 
 
 def check_schema_before_requests(app, migrations_dir):
-    cached = {'checked_at': None, 'problem': None}
+    """Refuses every request but static files while schema_problem finds one.
+
+    Wraps app.wsgi_app rather than adding a before_request hook: Flask runs the URL converters
+    (server/controllers/__init__.py) while it matches the URL, before any before_request hook, and
+    they load the signed-in user and query the offering, exam or student. A table they use that
+    doesn't match the code would fail with a 500 before a hook could explain why.
+    """
+    cached = {'expires_at': None, 'problem': None}
 
     def current_problem():
         now = time.monotonic()
-        if cached['checked_at'] is None or now - cached['checked_at'] > CACHE_SECONDS:
+        if cached['expires_at'] is None or now >= cached['expires_at']:
             try:
                 cached['problem'] = schema_problem(migrations_dir)
+                cached['expires_at'] = now + CACHE_SECONDS
             except Exception:
-                # Can't tell (say the database is unreachable): let the request run and
-                # report its own error, and check again next time.
+                # Can't tell (say the database is unreachable): let requests run and report their
+                # own errors, and wait a little before trying again, so an outage doesn't log a
+                # failed check for every request.
                 current_app.logger.exception('Couldn\'t compare the database schema with the migrations')
-                return None
-            cached['checked_at'] = now
+                cached['problem'] = None
+                cached['expires_at'] = now + RETRY_SECONDS
         return cached['problem']
 
-    @app.before_request
-    def refuse_mismatched_schema():
-        if request.endpoint == 'static':
-            return None
-        problem = current_problem()
-        if problem is None:
-            return None
-        return problem, 503, {'Content-Type': 'text/plain; charset=utf-8'}
+    static_prefix = (app.static_url_path or '').rstrip('/') + '/'
+    wsgi_app = app.wsgi_app
+
+    def refuse_mismatched_schema(environ, start_response):
+        if not environ.get('PATH_INFO', '').startswith(static_prefix):
+            with app.app_context():
+                problem = current_problem()
+            if problem is not None:
+                response = add_security_headers(Response(problem, 503, content_type='text/plain; charset=utf-8'))
+                return response(environ, start_response)
+        return wsgi_app(environ, start_response)
+
+    app.wsgi_app = refuse_mismatched_schema
