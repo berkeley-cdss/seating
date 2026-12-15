@@ -3,6 +3,16 @@
 The app runs on Google Cloud Run from the `Dockerfile`: one non-root gunicorn worker with threads, with a health check at `/health/`.
 
 - **PR previews:** each pull request from a branch in this repository is deployed as a preview on the staging project (`.github/workflows/pr-staging.yml`), and the preview's URL is commented on the PR. Previews share the staging database and never run migrations; see [Migrations and PR Previews](migrations.md#migrations-and-pr-previews).
+  Previews are built as `seating-build@staging-cdss-web-apps.iam.gserviceaccount.com`, which has only `roles/run.builder` (read the uploaded source, push the image, write build logs), rather than the default compute account, which has Editor on the project. The deployer (`seating-gh-actions-deployer`) has Service Account User on `seating-build` and `seating-run` only, not on the project, so it can't act as any other account. These were granted once by hand. Remove the project-wide binding (the last command) only once `main`'s `pr-staging.yml` builds as `seating-build`: a preview built by an older copy of the workflow, including a re-run of an old job, builds as the default compute account and fails with `iam.serviceAccounts.actAs` denied. Merge `main` into such a branch to fix its preview.
+
+  ```
+  gcloud iam service-accounts create seating-build --project=staging-cdss-web-apps --display-name="seating preview builds"
+  gcloud projects add-iam-policy-binding staging-cdss-web-apps --member=serviceAccount:seating-build@staging-cdss-web-apps.iam.gserviceaccount.com --role=roles/run.builder --condition=None
+  for sa in seating-build seating-run; do
+    gcloud iam service-accounts add-iam-policy-binding $sa@staging-cdss-web-apps.iam.gserviceaccount.com --project=staging-cdss-web-apps --member=serviceAccount:seating-gh-actions-deployer@staging-cdss-web-apps.iam.gserviceaccount.com --role=roles/iam.serviceAccountUser
+  done
+  gcloud projects remove-iam-policy-binding staging-cdss-web-apps --member=serviceAccount:seating-gh-actions-deployer@staging-cdss-web-apps.iam.gserviceaccount.com --role=roles/iam.serviceAccountUser --condition=None
+  ```
 - **Staging:** every push to `main` is built and deployed to `seating-staging` by a Cloud Build trigger in `staging-cdss-web-apps`. Each image is tagged with its commit SHA.
 - **Production:** see below.
 
