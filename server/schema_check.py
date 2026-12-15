@@ -20,7 +20,8 @@ CACHE_SECONDS = 60
 
 
 def schema_problem(migrations_dir):
-    """Why the database doesn't match the code's migrations, or None if it does."""
+    """Why requests should be refused because the database doesn't match the code's migrations,
+    or None if they can be served."""
     script = ScriptDirectory(migrations_dir)
     code_heads = set(script.get_heads())
     with db.engine.connect() as connection:
@@ -37,8 +38,13 @@ def schema_problem(migrations_dir):
         if pr:
             return (f'This is a preview of PR #{pr}, whose branch is older than the staging database '
                     f'(at migration {db_names}). Merge main into the PR\'s branch to update the preview.')
-        return (f'The database is at migration {db_names}, which this version of Seating doesn\'t have. '
-                f'Deploy a newer version, or point it at a matching database.')
+        # Outside previews this is the old version still serving while a deploy's new version
+        # migrates (RUN_MIGRATIONS), after a new version failed to start, or after a rollback.
+        # Migrations should leave the old code working (docs/migrations.md), so keep serving
+        # rather than take the site down.
+        current_app.logger.warning(
+            'The database is at migration %s, which this version doesn\'t have; serving anyway', db_names)
+        return None
     if pr:
         return (f'This is a preview of PR #{pr}, which adds a database migration ({code_names}). '
                 f'PR previews share the staging database and never run migrations, so this preview '

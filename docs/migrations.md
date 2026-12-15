@@ -23,6 +23,8 @@ The first migration, `0001_baseline`, is the schema as it was when migrations we
 
 Seating checks that the database's migration matches the code's latest migration (`server/schema_check.py`). While they differ, every page and `/health/` returns 503 with the reason, rather than failing on the first query that uses a missing column. The check is repeated at most once a minute. Tests build their tables with `create_all`, so test apps skip it.
 
+Outside previews, a database that is *ahead* of the code is only logged as a warning, and the app keeps serving. That's the old version during a deploy, after the new version has migrated but before traffic moves to it, after a new version fails to start, or after a rollback. **Migrations should keep the previous version working:** add columns before code uses them, and remove them only once no deployed code does.
+
 This means **a PR that adds a migration can't be tried on its preview.** The preview shares the staging database, which only gets the migration when the PR is merged and staging deploys, so the preview says "This is a preview of PR #N, which adds a database migration… Merge the PR to see its changes on staging." Test such a PR locally (`flask db upgrade` against your own database), then merge it and check staging.
 
 The reverse also happens: after another PR with a migration is merged, staging's database is ahead of a preview whose branch doesn't have that migration. The preview then says to merge main into the PR's branch, which redeploys the preview with the migration.
