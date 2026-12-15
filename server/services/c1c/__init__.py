@@ -1,5 +1,6 @@
 import re
 
+import requests
 from flask import current_app
 
 from server.services.c1c import fake_data
@@ -21,7 +22,6 @@ class C1C:
         self.password = password
 
     def _make_request(self, path, method='GET'):
-        import requests
         url = f'{self.api_domain}{path}'
         return requests.request(method, url, auth=(self.username, self.password), timeout=TIMEOUT)
 
@@ -31,14 +31,19 @@ class C1C:
             return None
         if is_mock_c1c():
             return fake_data.get_fake_photo(sid)
+        # C1C being down or slow shows the placeholder photo; any other error is a bug and is raised
         try:
             r = self._make_request(f'/c1c-api/v1/photo/{sid}')
-            if r.status_code == 200:
-                return r.content
-            else:
-                return None
-        except:
+        except requests.RequestException as error:
+            # the error's message has the url, and so the student id: log only its type
+            current_app.logger.warning("Couldn't reach C1C for a student photo: %s", type(error).__name__)
             return None
+        if r.status_code == 200:
+            return r.content
+        # 404 is a student with no photo; anything else, such as 401 for bad credentials, is logged
+        if r.status_code != 404:
+            current_app.logger.warning('C1C answered a student photo request with HTTP %d', r.status_code)
+        return None
 
 
 def get_c1c_client():
