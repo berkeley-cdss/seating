@@ -84,12 +84,37 @@ class ConfigBase(object):
             self.SIGN_IN_MAX_AGE = int(sign_in_max_age)
 
 
+def _cloud_sql_creator(instance, user, db):
+    """
+    Connects to Cloud SQL with IAM database authentication, as the account the app runs as, so
+    no database password is stored. Cloud Run's built-in /cloudsql socket can't do IAM login,
+    hence the connector.
+    """
+    from google.cloud.sql.connector import Connector
+
+    # Lazy refresh suits Cloud Run, where CPU is throttled between requests.
+    connector = Connector(refresh_strategy='lazy')
+    return lambda: connector.connect(instance, 'pg8000', user=user, db=db, enable_iam_auth=True)
+
+
 def deployed_database_uri():
     """
-    Staging and production both run on Postgres. Their DATABASE_URL may say postgres://, which
-    SQLAlchemy 2 refuses, or postgresql://; either way, name the psycopg2 driver explicitly.
+    Staging and production both run on Postgres. With CLOUD_SQL_INSTANCE set, they connect as
+    DB_USER through the connector (deployed_engine_options), so the URI only names the driver.
+    Otherwise they read DATABASE_URL, which may say postgres://, which SQLAlchemy 2 refuses, or
+    postgresql://; either way, name the psycopg2 driver explicitly.
     """
+    if ConfigBase.getenv('CLOUD_SQL_INSTANCE', optional=True):
+        return 'postgresql+pg8000://'
     return re.sub(r'^postgres(ql)?://', 'postgresql+psycopg2://', ConfigBase.getenv('DATABASE_URL'))
+
+
+def deployed_engine_options():
+    getenv = ConfigBase.getenv
+    instance = getenv('CLOUD_SQL_INSTANCE', optional=True)
+    if not instance:
+        return {}
+    return {'creator': _cloud_sql_creator(instance, getenv('DB_USER'), getenv('DB_NAME'))}
 
 
 class ProductionConfig(ConfigBase):
@@ -109,6 +134,10 @@ class ProductionConfig(ConfigBase):
     @property
     def SQLALCHEMY_DATABASE_URI(self):
         return deployed_database_uri()
+
+    @property
+    def SQLALCHEMY_ENGINE_OPTIONS(self):
+        return deployed_engine_options()
 
 
 class StagingConfig(ConfigBase):
@@ -130,6 +159,10 @@ class StagingConfig(ConfigBase):
     @property
     def SQLALCHEMY_DATABASE_URI(self):
         return deployed_database_uri()
+
+    @property
+    def SQLALCHEMY_ENGINE_OPTIONS(self):
+        return deployed_engine_options()
 
 
 class DevelopmentConfig(ConfigBase):
