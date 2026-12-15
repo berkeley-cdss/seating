@@ -29,10 +29,11 @@ def test_photo_is_returned(app, monkeypatch):
 @pytest.mark.app_config(MOCK_C1C=False)
 def test_unreachable_c1c_is_logged(app, monkeypatch, caplog):
     def refuse(method, url, **kwargs):
-        raise requests.ConnectionError('connection refused')
+        raise requests.ConnectionError(f'Max retries exceeded with url: {url}')
     with caplog.at_level(logging.WARNING):
         assert photo_with(app, monkeypatch, refuse) is None
-    assert "Couldn't reach C1C" in caplog.text
+    assert "Couldn't reach C1C for a student photo: ConnectionError" in caplog.text
+    assert '12345678' not in caplog.text
 
 
 @pytest.mark.app_config(MOCK_C1C=False)

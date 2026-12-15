@@ -35,7 +35,8 @@ class C1C:
         try:
             r = self._make_request(f'/c1c-api/v1/photo/{sid}')
         except requests.RequestException as error:
-            current_app.logger.warning("Couldn't reach C1C for a student photo: %s", error)
+            # the error's message has the url, and so the student id: log only its type
+            current_app.logger.warning("Couldn't reach C1C for a student photo: %s", type(error).__name__)
             return None
         if r.status_code == 200:
             return r.content
