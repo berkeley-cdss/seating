@@ -69,7 +69,6 @@ class ConfigBase(object):
 
         # C1C API setup
         self.MOCK_C1C = getenv('MOCK_C1C', 'false').lower() == 'true'
-        self.C1C_PROXY_URL = getenv('C1C_PROXY_URL', optional=True)
         self.C1C_API_DOMAIN = getenv('C1C_API_DOMAIN', optional=True)
         self.C1C_API_USERNAME = getenv('C1C_API_USERNAME', optional=True)
         self.C1C_API_PASSWORD = getenv('C1C_API_PASSWORD', optional=True)

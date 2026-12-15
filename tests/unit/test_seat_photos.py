@@ -116,7 +116,7 @@ def test_no_photo_for_a_student_not_on_the_canvas_roster(photo_caches, c1c_reque
 @pytest.mark.parametrize('sid', ['3033033334/../../other', '../photo', '', None, '３０３'])
 def test_c1c_requests_only_all_digit_student_ids(app, monkeypatch, sid):
     from server.services.c1c import C1C
-    client = C1C(None, 'https://c1c.example', 'user', 'password')
+    client = C1C('https://c1c.example', 'user', 'password')
     monkeypatch.setattr(client, '_make_request', lambda path: pytest.fail(f'requested {path}'))
     with app.app_context():
         assert client.get_student_photo(sid) is None

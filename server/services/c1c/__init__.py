@@ -15,11 +15,7 @@ def is_mock_c1c() -> bool:
 
 
 class C1C:
-    def __init__(self, proxy_url, api_domain, username, password):
-        self.proxy_dict = {
-            'http': proxy_url,
-            'https': proxy_url
-        } if proxy_url else None
+    def __init__(self, api_domain, username, password):
         self.api_domain = api_domain
         self.username = username
         self.password = password
@@ -27,8 +23,7 @@ class C1C:
     def _make_request(self, path, method='GET'):
         import requests
         url = f'{self.api_domain}{path}'
-        return requests.request(method, url, proxies=self.proxy_dict,
-                                auth=(self.username, self.password), timeout=TIMEOUT)
+        return requests.request(method, url, auth=(self.username, self.password), timeout=TIMEOUT)
 
     def get_student_photo(self, sid):
         # it goes into the url path: anything but digits could point the request elsewhere
@@ -49,5 +44,5 @@ class C1C:
 def get_c1c_client():
     """A C1C client for the current app's config."""
     config = current_app.config
-    return C1C(config['C1C_PROXY_URL'], config['C1C_API_DOMAIN'],
-               config['C1C_API_USERNAME'], config['C1C_API_PASSWORD'])
+    return C1C(config['C1C_API_DOMAIN'], config['C1C_API_USERNAME'],
+               config['C1C_API_PASSWORD'])

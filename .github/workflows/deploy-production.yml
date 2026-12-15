@@ -207,6 +207,10 @@ jobs:
           #   after capping the pool. While a deploy shifts traffic, the old
           #   revision's instances overlap the new one's, so avoid deploying while
           #   exams are being seated.
+          # Network: all outbound traffic leaves through cdss-web-apps-vpc, whose
+          # Cloud NAT (cdss-web-apps-nat) gives it a fixed IP that C1C allows.
+          # Without all-traffic, requests to C1C would leave from Cloud Run's
+          # shared IPs and be refused.
           # Removing a flag here doesn't reset it: set the new value (say
           # --min-instances=0) for one deploy instead.
           flags: >-
@@ -214,6 +218,9 @@ jobs:
             --min-instances=1
             --max-instances=2
             --concurrency=8
+            --network=cdss-web-apps-vpc
+            --subnet=cloud-run-us-west1
+            --vpc-egress=all-traffic
           # This file is the whole configuration: a variable or secret removed
           # here is removed from the service, not kept from an earlier deploy.
           env_vars_update_strategy: overwrite
@@ -256,5 +263,4 @@ jobs:
             CANVAS_CLIENT_SECRET=seating-canvas-client-secret:latest
             C1C_API_USERNAME=seating-c1c-api-username:latest
             C1C_API_PASSWORD=seating-c1c-api-password:latest
-            C1C_PROXY_URL=seating-c1c-proxy-url:latest
             EMAIL_PASSWORD=seating-email-password:latest
