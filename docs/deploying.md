@@ -20,7 +20,13 @@ A rollback runs the workflow as it was in the tag you choose, not as it is on `m
 
 Reject a deploy you won't approve before tagging again: a run waiting for approval holds up later ones.
 
-Production uses the `seating` database on `production-cdss-web-apps-1`, which oh and sections share. The service runs as `seating-app@production-cdss-web-apps.iam.gserviceaccount.com`, and connects to the database as that account with IAM auth (`CLOUD_SQL_INSTANCE`, `DB_USER`, `DB_NAME`), so no database password is stored. `seating-app` can create tables in the database's `public` schema, and owns the tables it creates through migrations. It reads Google Sheets as that account too, and gets its secrets (`seating-*`) from Secret Manager in `production-cdss-web-apps`. All its outbound traffic goes through the `cdss-web-apps-vpc` network (subnet `cloud-run-us-west1`), whose Cloud NAT gives it the fixed IP that C1C allows, so photos load without a proxy. Staging and PR previews don't go through it, so their C1C requests fail and photos show the placeholder. `0001_baseline` creates any tables that are missing, so the first deploy's `flask db upgrade` builds an empty database.
+Production uses the `seating` database on `production-cdss-web-apps-1`, which oh and sections share. The service runs as `seating-app@production-cdss-web-apps.iam.gserviceaccount.com`, and connects to the database as that account with IAM auth (`CLOUD_SQL_INSTANCE`, `DB_USER`, `DB_NAME`), so no database password is stored. `seating-app` can create tables in the database's `public` schema, and owns the tables it creates through migrations. It reads Google Sheets as that account too, and gets its secrets (`seating-*`) from Secret Manager in `production-cdss-web-apps`. `0001_baseline` creates any tables that are missing, so the first deploy's `flask db upgrade` builds an empty database.
+
+All of production's outbound traffic goes through the `cdss-web-apps-vpc` network (subnet `cloud-run-us-west1`), whose Cloud NAT gives it the fixed IP that C1C allows, so photos load without a proxy. Staging and PR previews don't go through it, so their C1C requests fail and photos show the placeholder. To deploy into that subnet, the deployer (`seating-gh-actions-deployer`) has `roles/compute.networkUser` on it, granted once by hand:
+
+```
+gcloud compute networks subnets add-iam-policy-binding cloud-run-us-west1 --region=us-west1 --project=production-cdss-web-apps --member=serviceAccount:seating-gh-actions-deployer@production-cdss-web-apps.iam.gserviceaccount.com --role=roles/compute.networkUser
+```
 
 The first deploy creates the `seating` service private, so every visitor gets 403 until it is made public. The deployer can't change who may open the service, so run this once, by hand, after the first deploy:
 
