@@ -80,7 +80,7 @@ target/
 
 # pyenv
 # NOTE: .python-version is intentionally tracked - it pins the Python version
-# for local dev (pyenv/mise/uv) and for the Heroku Python buildpack.
+# for local dev (pyenv/mise/uv). Deploys get theirs from the Dockerfile's base image.
 
 # celery beat schedule file
 celerybeat-schedule
