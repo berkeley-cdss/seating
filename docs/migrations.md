@@ -13,7 +13,7 @@ Commit the migration with the model change. `tests/unit/test_migrations.py` fail
 
 ## Deploying
 
-A deployment with `RUN_MIGRATIONS=true` runs `flask db upgrade` when it starts, and doesn't start if that fails (see the `Dockerfile`). Set it on staging and production. PR previews never set it: they share the staging database, and a PR's migration shouldn't change that database before the PR is merged.
+A deployment with `RUN_MIGRATIONS=true` runs `flask db upgrade` when it starts, and doesn't start if that fails (see the `Dockerfile`). Staging and production set it (production only for a pushed tag; see [Deploying](deploying.md)). PR previews never set it: they share the staging database, and a PR's migration shouldn't change that database before the PR is merged.
 
 ## Databases from Before Migrations
 
