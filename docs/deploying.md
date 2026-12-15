@@ -1,0 +1,31 @@
+# Deploying
+
+The app runs on Google Cloud Run from the `Dockerfile`: one non-root gunicorn worker with threads, with a health check at `/health/`.
+
+- **PR previews:** each pull request from a branch in this repository is deployed as a preview on the staging project (`.github/workflows/pr-staging.yml`), and the preview's URL is commented on the PR. Previews share the staging database and never run migrations; see [Migrations and PR Previews](migrations.md#migrations-and-pr-previews).
+- **Staging:** every push to `main` is built and deployed to `seating-staging` by a Cloud Build trigger in `staging-cdss-web-apps`. Each image is tagged with its commit SHA.
+- **Production:** see below.
+
+## Production
+
+Pushing a `v*` tag, or publishing a GitHub Release that creates one, runs `.github/workflows/deploy-production.yml`. It waits for a reviewer's approval in the `production` environment. The first time a commit is released, it copies staging's image of that commit, with the same digest, into the `seating` repository in `production-cdss-web-apps`. It then deploys that image to the `seating` service, so production runs exactly what staging ran. Tag a commit on `main` that staging has built. A pushed tag runs migrations when the new revision starts.
+
+To roll back, run the workflow from an older tag ("Run workflow", then choose the tag). It deploys production's own copy of that image, so it works even after staging has deleted old images. A manual run doesn't run migrations: the older code keeps working on the newer database (see [Database Migrations](migrations.md)), and couldn't migrate it anyway.
+
+**Don't deploy a new release by hand.** Run the workflow manually only to roll back or to redeploy what's already running. A release whose migrations the database doesn't have yet would start without migrating, and the schema check (`server/schema_check.py`) would return 503 for every page and `/health/` until someone migrated. So a manual run first compares the tag with the commit production's running revision was deployed from, and refuses the tag if it adds migrations that commit doesn't have. A tag's push run can miss its deploy: it may be rejected, or cancelled while waiting (GitHub keeps one waiting run, so a third tag cancels the second's run). To deploy that tag, re-run its push run from the Actions tab ("Re-run all jobs"): a re-run counts as a push, so it runs migrations.
+
+**Don't roll back by re-running an older tag's push run.** For the same reason, that re-run counts as a push, so the older code runs `flask db upgrade` on a database with migrations it doesn't know. Alembic fails ("Can't locate revision"), the new revision never starts, and production stays where it was. Roll back with "Run workflow" instead.
+
+A rollback runs the workflow as it was in the tag you choose, not as it is on `main`. Since that file sets the service's whole configuration, rolling back also restores that tag's scaling flags, environment variables and secrets, and an older tag may lack checks added since (such as the migration check above). Tags from before the workflow existed can't be run at all. After a rollback, compare the tag's workflow with `main`'s, and fix anything production still needs in a new release.
+
+Reject a deploy you won't approve before tagging again: a run waiting for approval holds up later ones.
+
+Production uses the `seating` database on `production-cdss-web-apps-1`, which oh and sections share. The service runs as `seating-app@production-cdss-web-apps.iam.gserviceaccount.com`, reads Google Sheets as that account, and gets its secrets (`seating-*`) from Secret Manager in `production-cdss-web-apps`. `0001_baseline` creates any tables that are missing, so the first deploy's `flask db upgrade` builds an empty database.
+
+## Production Scaling
+
+The workflow's `flags` set production's scaling. Change them there, not in the Cloud Run console, because each deploy applies them again. Removing a flag doesn't reset it, because Cloud Run keeps settings a deploy doesn't mention. To undo one, set its new value (say `--min-instances=0`).
+
+- **Min instances 1:** one instance stays warm, so nobody waits for a cold start.
+- **Concurrency 8:** the image runs one gunicorn worker with 8 threads, so an instance handles 8 requests at a time. More would queue inside the instance instead of making Cloud Run start another one.
+- **Max instances 2:** the database pool isn't capped yet, so each worker can hold SQLAlchemy's default of 15 connections (5, plus 10 overflow), and seating uses at most 30. `production-cdss-web-apps-1` allows 200 (`max_connections`), shared with oh (up to 90) and sections (up to 80), which leaves about 30. Cap the pool before raising this. While a deploy shifts traffic, the old revision's instances keep their connections, so a deploy can briefly need twice as many. Avoid releasing while exams are being seated.
