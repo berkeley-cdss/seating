@@ -95,9 +95,8 @@ Campus DNS for `berkeley.edu` holds two records for it:
 
 `gcloud certificate-manager certificates describe seating-cert --project=production-cdss-web-apps` shows the certificate `ACTIVE` once both resolve; until then, HTTPS to the host fails.
 
-Moving production onto the host takes three changes:
+Moving production onto the host takes two changes:
 
-- The bCourses developer key's redirect URIs include `https://seating.berkeley.edu/`. The sign-in callback is built from the requested host, so signing in at the new host fails without it.
 - `SERVER_BASE_URL` in the workflow's `env_vars` is `https://seating.berkeley.edu/`, which links in emails use.
 - The `--ingress` flag above, released only once the host serves pages, since it closes the `run.app` URL.
 
