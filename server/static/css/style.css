@@ -336,6 +336,13 @@ p a,
   margin: auto;
 }
 
+.own-photo .photo {
+  display: block;
+  width: 94px;
+  height: 125px;
+  margin: 1rem auto;
+}
+
 .sort {
   cursor: pointer;
 }

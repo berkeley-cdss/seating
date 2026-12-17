@@ -126,6 +126,10 @@ def create_app(config=None):
     cache_store.init_app(app, config={
         'CACHE_TYPE': 'FileSystemCache',
         'CACHE_DIR': '.cache',
+        # mostly C1C photos: past this many files, the oldest are removed. Enough for the largest
+        # exams' seat maps. On Cloud Run the files are held in the instance's memory: at about 70 KB
+        # a photo, 1,500 take about 105 MB.
+        'CACHE_THRESHOLD': 1500,
         'CACHE_DEFAULT_TIMEOUT': 3600})
 
     # before the other before_request hooks, so a post from another site reaches no view. (The URL

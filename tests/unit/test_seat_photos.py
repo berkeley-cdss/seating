@@ -199,3 +199,76 @@ def test_roster_import_asks_for_100_students_a_page(app, monkeypatch):
     with app.test_request_context():
         canvas.get_student_roster_for_offering('1234567')
     assert asked['per_page'] == 100
+
+
+@pytest.mark.app_config(MOCK_C1C=True)
+def test_browsers_keep_a_photo_for_a_week_but_shared_caches_do_not(photo_caches, login_as):
+    response = login_as(1).get(PHOTO_URL.format(1))
+    assert response.mimetype == 'image/jpeg'
+    assert response.headers['Cache-Control'] == 'private, max-age=604800'
+    assert response.headers['X-Content-Type-Options'] == 'nosniff'
+
+
+@pytest.mark.app_config(MOCK_C1C=True)
+def test_a_student_without_a_photo_gets_the_placeholder_for_an_hour(photo_caches, login_as, monkeypatch):
+    from server.services.c1c import C1C
+    monkeypatch.setattr(C1C, 'get_student_photo', lambda self, sid: None)
+    response = login_as(1).get(PHOTO_URL.format(1))
+    assert (response.status_code, response.mimetype) == (200, 'image/png')
+    assert response.headers['Cache-Control'] == 'private, max-age=3600'
+
+
+@pytest.mark.app_config(MOCK_C1C=True)
+def test_when_c1c_is_unavailable_the_browser_keeps_nothing(photo_caches, login_as, monkeypatch):
+    from server.cache import cache_key_photo, cache_store
+    from server.services.c1c import C1C, C1CUnavailable
+
+    def unavailable(self, sid):
+        raise C1CUnavailable()
+
+    monkeypatch.setattr(C1C, 'get_student_photo', unavailable)
+    response = login_as(1).get(PHOTO_URL.format(1))
+    # the page's .photo shows the placeholder over an image that fails to load
+    assert response.status_code == 503
+    assert response.headers['Cache-Control'] == 'no-store'
+    assert cache_store.get(cache_key_photo('3033033334')) is None
+
+
+@pytest.mark.app_config(MOCK_C1C=True)
+def test_a_cached_reply_from_before_photos_were_checked_is_sent_as_a_jpeg(photo_caches, login_as):
+    from server.cache import cache_key_photo, cache_store
+    cache_store.set(cache_key_photo('3033033334'), b'<svg><script>alert(1)</script></svg>')
+    response = login_as(1).get(PHOTO_URL.format(1))
+    assert response.mimetype == 'image/jpeg'
+    assert response.headers['X-Content-Type-Options'] == 'nosniff'
+
+
+# Jimmy Xu (user 2) is student 1, seated in seat 1. Sharon Lovera (user 3) is in the exam but unseated.
+OWN_PHOTO_URL = '/seats/{}/photo/'
+
+
+@pytest.mark.app_config(MOCK_C1C=True)
+def test_a_student_sees_their_own_photo_on_their_seats_page(photo_caches, login_as):
+    client = login_as(2)
+    photo, = _photo_imgs(client.get('/seats/1/'))
+    assert f'src="{OWN_PHOTO_URL.format(1)}"' in photo
+    response = client.get(OWN_PHOTO_URL.format(1))
+    assert (response.status_code, response.mimetype) == (200, 'image/jpeg')
+    assert response.headers['Cache-Control'] == 'private, max-age=604800'
+
+
+@pytest.mark.parametrize('user_id', [None, 1, 3])
+def test_only_the_seated_student_gets_their_seats_photo(seeded_db, login_as, client, user_id):
+    # anyone can open a seat's page, staff included, but its photo is only for its student
+    viewer = login_as(user_id) if user_id else client
+    assert _photo_imgs(viewer.get('/seats/1/')) == []
+    assert viewer.get(OWN_PHOTO_URL.format(1)).status_code == 403
+
+
+def test_an_empty_seat_has_no_photo(seeded_db, login_as):
+    assert login_as(2).get(OWN_PHOTO_URL.format(2)).status_code == 403
+    assert login_as(2).get(OWN_PHOTO_URL.format(99999)).status_code == 404
+
+
+def test_students_cannot_open_a_photo_by_its_staff_url(seeded_db, login_as):
+    assert login_as(2).get(PHOTO_URL.format(1)).status_code == 403
