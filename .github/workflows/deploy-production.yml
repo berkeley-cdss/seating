@@ -200,13 +200,13 @@ jobs:
           # - concurrency 8: one gunicorn worker with 8 threads (Dockerfile) handles 8
           #   requests at a time; more would queue inside the instance instead of
           #   making Cloud Run start another one.
-          # - max 2: the database pool isn't capped yet, so each instance can hold
-          #   SQLAlchemy's default of 15 connections (5, plus 10 overflow), so 30 at
-          #   most. That's what production-cdss-web-apps-1's max_connections (200)
-          #   leaves after oh (up to 90) and sections (up to 80). Raise it only
-          #   after capping the pool. While a deploy shifts traffic, the old
-          #   revision's instances overlap the new one's, so avoid deploying while
-          #   exams are being seated.
+          # - max 3: each instance holds up to 8 database connections (config.py's
+          #   pool: one per thread), so 24 at most. production-cdss-web-apps-1's
+          #   max_connections (200) leaves about 30 after oh (up to 90) and
+          #   sections (up to 80), less the few Postgres reserves, so a fourth
+          #   (32) wouldn't fit. While a deploy shifts traffic, the old revision's
+          #   instances overlap the new one's, so avoid deploying while exams are
+          #   being seated.
           # Network: all outbound traffic leaves through cdss-web-apps-vpc, whose
           # Cloud NAT (cdss-web-apps-nat) gives it a fixed IP that C1C allows.
           # Without all-traffic, requests to C1C would leave from Cloud Run's
@@ -216,7 +216,7 @@ jobs:
           flags: >-
             --service-account=seating-app@production-cdss-web-apps.iam.gserviceaccount.com
             --min-instances=1
-            --max-instances=2
+            --max-instances=3
             --concurrency=8
             --network=cdss-web-apps-vpc
             --subnet=cloud-run-us-west1

@@ -35,9 +35,10 @@ def test_deployments_log_in_to_cloud_sql_as_their_own_account(config_class, monk
     monkeypatch.setenv('DB_NAME', 'seating')
     # Cloud SQL wins over a DATABASE_URL left in the environment.
     monkeypatch.setenv('DATABASE_URL', 'postgres://user:pw@host:5432/seating')
+    monkeypatch.delenv('GUNICORN_THREADS', raising=False)
     deployed = config_class()
     assert deployed.SQLALCHEMY_DATABASE_URI == 'postgresql+pg8000://'
-    assert deployed.SQLALCHEMY_ENGINE_OPTIONS == {'creator': 'creator'}
+    assert deployed.SQLALCHEMY_ENGINE_OPTIONS == {'creator': 'creator', 'pool_size': 8, 'max_overflow': 0}
     assert creators == [('project:region:instance', 'seating-app@project.iam', 'seating')]
 
 
@@ -52,7 +53,18 @@ def test_cloud_sql_needs_a_user_and_database(config_class, monkeypatch):
 
 
 @pytest.mark.parametrize('config_class', DEPLOYED_CONFIGS)
-def test_a_database_url_needs_no_engine_options(config_class, monkeypatch):
+def test_deployments_hold_at_most_one_connection_per_thread(config_class, monkeypatch):
+    """Production's connection budget (docs/deploying.md, "Production Scaling") counts on this."""
     monkeypatch.delenv('CLOUD_SQL_INSTANCE', raising=False)
     monkeypatch.setenv('DATABASE_URL', 'postgres://user:pw@host:5432/seating')
+    monkeypatch.delenv('GUNICORN_THREADS', raising=False)
+    assert config_class().SQLALCHEMY_ENGINE_OPTIONS == {'pool_size': 8, 'max_overflow': 0}
+    monkeypatch.setenv('GUNICORN_THREADS', '4')
+    assert config_class().SQLALCHEMY_ENGINE_OPTIONS == {'pool_size': 4, 'max_overflow': 0}
+
+
+@pytest.mark.parametrize('config_class', DEPLOYED_CONFIGS)
+def test_sqlite_keeps_its_own_pool(config_class, monkeypatch):
+    monkeypatch.delenv('CLOUD_SQL_INSTANCE', raising=False)
+    monkeypatch.setenv('DATABASE_URL', 'sqlite://')
     assert config_class().SQLALCHEMY_ENGINE_OPTIONS == {}

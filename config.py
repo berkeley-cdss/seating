@@ -109,11 +109,21 @@ def deployed_database_uri():
 
 
 def deployed_engine_options():
+    """
+    Caps each gunicorn worker's connections at one per thread (Dockerfile), which the connection
+    budget in docs/deploying.md's "Production Scaling" counts on; SQLAlchemy's default allows 15.
+    A request uses one connection at a time: schema_check's closes before the request's own session
+    opens one, so there's no overflow. SQLite (a DATABASE_URL in tests) picks its own pool, which may
+    not take a size.
+    """
     getenv = ConfigBase.getenv
     instance = getenv('CLOUD_SQL_INSTANCE', optional=True)
-    if not instance:
+    if not instance and deployed_database_uri().startswith('sqlite'):
         return {}
-    return {'creator': _cloud_sql_creator(instance, getenv('DB_USER'), getenv('DB_NAME'))}
+    options = {'pool_size': int(getenv('GUNICORN_THREADS', optional=True) or 8), 'max_overflow': 0}
+    if instance:
+        options['creator'] = _cloud_sql_creator(instance, getenv('DB_USER'), getenv('DB_NAME'))
+    return options
 
 
 class ProductionConfig(ConfigBase):
