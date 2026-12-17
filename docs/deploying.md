@@ -71,6 +71,35 @@ The workflow can't grant itself access, so these were done once, by hand. Produc
    gcloud run services add-iam-policy-binding seating --region=us-west1 --project=production-cdss-web-apps --member=allUsers --role=roles/run.invoker
    ```
 
+## Load Balancer
+
+Production is reached at `seating.berkeley.edu` through the `cdss-web-apps` external Application Load Balancer in `production-cdss-web-apps`, at `136.68.214.200`. oh (`oh.berkeley.edu`) and sections (`sections.berkeley.edu`) share it. The workflow's `--ingress=internal-and-cloud-load-balancing` lets only the load balancer reach the service, so the `run.app` URL returns 404 from the internet. The load balancer sends `X-Forwarded-Proto`, which `ProxyFix` trusts, just as Cloud Run's own does. Nothing in seating uses the client's address, so its added `X-Forwarded-For` entry changes nothing.
+
+The load balancer itself was made by hand, once, for all three apps: the address `cdss-web-apps-ip`, the URL map `cdss-web-apps-url-map` (any other host is redirected to `sections.berkeley.edu`), the proxies `cdss-web-apps-https-proxy` and `cdss-web-apps-http-proxy` (whose URL map `cdss-web-apps-http-redirect` sends every request to HTTPS), their forwarding rules, and the certificate map `cdss-web-apps-cert-map`. seating's own part was added with:
+
+```
+P=production-cdss-web-apps
+gcloud compute network-endpoint-groups create seating-neg --region=us-west1 --network-endpoint-type=serverless --cloud-run-service=seating --project=$P
+gcloud compute backend-services create seating-backend --global --load-balancing-scheme=EXTERNAL_MANAGED --protocol=HTTP --project=$P
+gcloud compute backend-services add-backend seating-backend --global --network-endpoint-group=seating-neg --network-endpoint-group-region=us-west1 --project=$P
+gcloud compute url-maps add-path-matcher cdss-web-apps-url-map --path-matcher-name=seating --default-service=seating-backend --new-hosts=seating.berkeley.edu --global --project=$P
+gcloud certificate-manager dns-authorizations create seating-dns-auth --domain=seating.berkeley.edu --project=$P
+gcloud certificate-manager certificates create seating-cert --domains=seating.berkeley.edu --dns-authorizations=seating-dns-auth --project=$P
+gcloud certificate-manager maps entries create seating-entry --map=cdss-web-apps-cert-map --hostname=seating.berkeley.edu --certificates=seating-cert --project=$P
+```
+
+Campus DNS for `berkeley.edu` holds two records for it:
+
+- **`_acme-challenge.seating.berkeley.edu`**, a CNAME to `6a529e84-bdf8-40a0-b926-027978969615.2.authorize.certificatemanager.goog.`, which lets Google issue and renew `seating-cert`. `gcloud certificate-manager dns-authorizations describe seating-dns-auth --project=production-cdss-web-apps` shows it again.
+- **`seating.berkeley.edu`**, an A record to `136.68.214.200`.
+
+`gcloud certificate-manager certificates describe seating-cert --project=production-cdss-web-apps` shows the certificate `ACTIVE` once both resolve; until then, HTTPS to the host fails.
+
+Moving production onto the host takes two changes:
+
+- `SERVER_BASE_URL` in the workflow's `env_vars` is `https://seating.berkeley.edu/`, which links in emails use.
+- The `--ingress` flag above, released only once the host serves pages, since it closes the `run.app` URL.
+
 ## Production Scaling
 
 The workflow's `flags` set production's scaling. Change them there, not in the Cloud Run console, because each deploy applies them again. Removing a flag doesn't reset it, because Cloud Run keeps settings a deploy doesn't mention. To undo one, set its new value (say `--min-instances=0`).
