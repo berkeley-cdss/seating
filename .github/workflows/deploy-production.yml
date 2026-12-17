@@ -211,6 +211,8 @@ jobs:
           # Cloud NAT (cdss-web-apps-nat) gives it a fixed IP that C1C allows.
           # Without all-traffic, requests to C1C would leave from Cloud Run's
           # shared IPs and be refused.
+          # Ingress (see docs/deploying.md, "Load Balancer"): only the cdss-web-apps
+          # load balancer, which serves seating.berkeley.edu, can reach the service.
           # Removing a flag here doesn't reset it: set the new value (say
           # --min-instances=0) for one deploy instead.
           flags: >-
@@ -221,6 +223,7 @@ jobs:
             --network=cdss-web-apps-vpc
             --subnet=cloud-run-us-west1
             --vpc-egress=all-traffic
+            --ingress=internal-and-cloud-load-balancing
           # This file is the whole configuration: a variable or secret removed
           # here is removed from the service, not kept from an earlier deploy.
           env_vars_update_strategy: overwrite
@@ -242,7 +245,7 @@ jobs:
           env_vars: |
             FLASK_ENV=production
             RUN_MIGRATIONS=${{ github.event_name == 'push' }}
-            SERVER_BASE_URL=https://seating-272077945922.us-west1.run.app/
+            SERVER_BASE_URL=https://seating.berkeley.edu/
             WIKI_BASE_URL=https://github.com/berkeley-cdss/seating/wiki/
             CANVAS_SERVER_URL=https://bcourses.berkeley.edu/
             C1C_API_DOMAIN=https://c1c-api.sait-west.berkeley.edu
