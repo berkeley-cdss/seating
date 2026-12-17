@@ -243,18 +243,35 @@ def test_a_cached_reply_from_before_photos_were_checked_is_sent_as_a_jpeg(photo_
     assert response.headers['X-Content-Type-Options'] == 'nosniff'
 
 
-# Jimmy Xu (user 2) is student 1, seated in seat 1. Sharon Lovera (user 3) is in the exam but unseated.
-OWN_PHOTO_URL = '/seats/{}/photo/'
+# Jimmy Xu (user 2) is student 1, seated in seat 1. Sharon Lovera (user 3) is student 2, in the exam but
+# unseated.
+OWN_PHOTO_URL = '/seats/{}/photo/{}/'
 
 
 @pytest.mark.app_config(MOCK_C1C=True)
 def test_a_student_sees_their_own_photo_on_their_seats_page(photo_caches, login_as):
+    student = db.session.get(Student, 1)
+    student.canvas_sid = '3033033334'
+    db.session.commit()
     client = login_as(2)
     photo, = _photo_imgs(client.get('/seats/1/'))
-    assert f'src="{OWN_PHOTO_URL.format(1)}"' in photo
-    response = client.get(OWN_PHOTO_URL.format(1))
+    assert f'src="{OWN_PHOTO_URL.format(1, 1)}"' in photo
+    response = client.get(OWN_PHOTO_URL.format(1, 1))
     assert (response.status_code, response.mimetype) == (200, 'image/jpeg')
     assert response.headers['Cache-Control'] == 'private, max-age=604800'
+
+
+@pytest.mark.app_config(MOCK_C1C=True)
+def test_a_students_own_photo_does_not_look_up_the_roster(photo_caches, login_as, monkeypatch):
+    # with a student's Canvas token, the roster has no student ids, and the failed lookup would stop
+    # staff's lookups for a minute: without a stored one, the student gets the placeholder
+    from server.cache import cache_key_roster_failed, cache_store
+    from server.services import canvas
+    monkeypatch.setattr(canvas, 'get_roster_student_ids', lambda *args: pytest.fail('looked up the roster'))
+    assert db.session.get(Student, 1).canvas_sid is None
+    response = login_as(2).get(OWN_PHOTO_URL.format(1, 1))
+    assert (response.status_code, response.mimetype) == (200, 'image/png')
+    assert cache_store.get(cache_key_roster_failed('1234567')) is None
 
 
 @pytest.mark.parametrize('user_id', [None, 1, 3])
@@ -262,12 +279,18 @@ def test_only_the_seated_student_gets_their_seats_photo(seeded_db, login_as, cli
     # anyone can open a seat's page, staff included, but its photo is only for its student
     viewer = login_as(user_id) if user_id else client
     assert _photo_imgs(viewer.get('/seats/1/')) == []
-    assert viewer.get(OWN_PHOTO_URL.format(1)).status_code == 403
+    assert viewer.get(OWN_PHOTO_URL.format(1, 1)).status_code == 403
+
+
+def test_a_seats_photo_url_names_its_current_student(seeded_db, login_as):
+    # the seat's own student, under another student's id: a url a browser may have kept for the seat's
+    # earlier student
+    assert login_as(2).get(OWN_PHOTO_URL.format(1, 2)).status_code == 403
 
 
 def test_an_empty_seat_has_no_photo(seeded_db, login_as):
-    assert login_as(2).get(OWN_PHOTO_URL.format(2)).status_code == 403
-    assert login_as(2).get(OWN_PHOTO_URL.format(99999)).status_code == 404
+    assert login_as(2).get(OWN_PHOTO_URL.format(2, 1)).status_code == 403
+    assert login_as(2).get(OWN_PHOTO_URL.format(99999, 1)).status_code == 404
 
 
 def test_students_cannot_open_a_photo_by_its_staff_url(seeded_db, login_as):

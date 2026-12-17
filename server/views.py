@@ -1364,17 +1364,18 @@ PHOTO_BROWSER_CACHE_LIFE = 7 * 24 * 3600
 NO_PHOTO_BROWSER_CACHE_LIFE = 3600
 
 
-def _photo_response(exam, student):
+def _photo_response(exam, student, look_up_roster=True):
     """
     The student's Cal1Card photo, by the student id Canvas has for them (canvas_sid): their sid came
     from an import, which could name anyone. Without one, they weren't on the course's Canvas roster
-    at the last import: look again, so a student who has joined since gets their photo.
+    at the last import: with look_up_roster (for staff, whose Canvas role shows student ids), look
+    again, so a student who has joined since gets their photo.
     When C1C fails or is busy, it answers 503, and the page's .photo shows the placeholder.
     """
     import io
     from server.services.c1c import C1CUnavailable, get_photo, photo_type
     sid = student.canvas_sid
-    if not sid:
+    if not sid and look_up_roster:
         sid = canvas_client.get_roster_student_ids(exam.offering_canvas_id).get(str(student.canvas_id))
         if sid:
             student.canvas_sid = sid
@@ -1471,14 +1472,18 @@ def _is_own_seat(seat):
                 and seat.assignment.student.canvas_id == str(current_user.canvas_id))
 
 
-@bp.route('/seats/<int:seat_id>/photo/')
-def student_own_photo(seat_id):
+@bp.route('/seats/<int:seat_id>/photo/<int:student_id>/')
+def student_own_photo(seat_id, student_id):
     """
     A student's own Cal1Card photo, on their seat's page. Anyone can open a seat's page, so only the
-    student assigned to the seat, signed in, gets its photo.
+    student assigned to the seat, signed in, gets its photo. The url names the student as well as the
+    seat, since browsers keep the photo for a week: if the seat goes to another student, theirs is
+    another url, and a browser they share can't show them the first student's photo.
     """
     seat = Seat.query.filter_by(id=seat_id).first_or_404()
-    if not _is_own_seat(seat):
+    if not _is_own_seat(seat) or seat.assignment.student.id != student_id:
         abort(403)
-    return _photo_response(seat.room.exam, seat.assignment.student)
+    # only by the student id an import stored: the roster lookup needs a staff role's Canvas token to
+    # see student ids, and with a student's it finds none and stops staff's lookups for a minute
+    return _photo_response(seat.room.exam, seat.assignment.student, look_up_roster=False)
 # endregion
