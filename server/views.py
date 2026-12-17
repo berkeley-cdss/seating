@@ -1477,8 +1477,9 @@ def student_own_photo(seat_id, student_id):
     """
     A student's own Cal1Card photo, on their seat's page. Anyone can open a seat's page, so only the
     student assigned to the seat, signed in, gets its photo. The url names the student as well as the
-    seat, since browsers keep the photo for a week: if the seat goes to another student, theirs is
-    another url, and a browser they share can't show them the first student's photo.
+    seat, since browsers keep the photo for a week: if the seat goes to another student, their seat's
+    page asks for another url, so it shows their photo, not the one a shared browser kept for the
+    first student. Signing out doesn't clear that kept photo, which its url still opens.
     """
     seat = Seat.query.filter_by(id=seat_id).first_or_404()
     if not _is_own_seat(seat) or seat.assignment.student.id != student_id:
