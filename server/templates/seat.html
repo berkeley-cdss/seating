@@ -20,6 +20,11 @@
     </nav>
     <main class="site-content">
       {% block body %}
+      {% if own_seat %}
+      <div class="own-photo">
+        <span class="photo"><img src="{{ url_for('views.student_own_photo', seat_id=seat.id, student_id=seat.assignment.student.id) }}" alt="Your Cal 1 Card photo"/></span>
+      </div>
+      {% endif %}
       {{ macros.room(room, highlight_seat_id=seat.id, staff=false) }}
       {% endblock %}
     </main>

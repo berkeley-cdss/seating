@@ -72,6 +72,7 @@ SKIPPED_ENDPOINTS = {
     'views.favicon': 'not a page',
     'views.students_template': 'not a page',
     'views.student_photo': 'not a page',
+    'views.student_own_photo': 'not a page',
     'views.export_students_as_csv': 'not a page',
     'health.check': 'not a page',
     'health.check_db': 'not a page',

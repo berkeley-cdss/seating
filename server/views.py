@@ -1353,30 +1353,53 @@ def student(exam_student):
 
 @bp.route('/<exam_student:exam_student>/photo/', methods=['GET'])
 def student_photo(exam_student):
+    """The student's Cal1Card photo, for the course's staff."""
+    exam, student = exam_student
+    return _photo_response(exam, student)
+
+
+# seconds a browser keeps a student's photo, and the placeholder of a student without one (who may
+# get a photo later). Private: only the viewer's browser keeps them, not a shared proxy. As in sections.
+PHOTO_BROWSER_CACHE_LIFE = 7 * 24 * 3600
+NO_PHOTO_BROWSER_CACHE_LIFE = 3600
+
+
+def _photo_response(exam, student, look_up_roster=True):
     """
     The student's Cal1Card photo, by the student id Canvas has for them (canvas_sid): their sid came
     from an import, which could name anyone. Without one, they weren't on the course's Canvas roster
-    at the last import: look again, so a student who has joined since gets their photo.
+    at the last import: with look_up_roster (for staff, whose Canvas role shows student ids), look
+    again, so a student who has joined since gets their photo.
+    When C1C fails or is busy, it answers 503, and the page's .photo shows the placeholder.
     """
-    exam, student = exam_student
+    import io
+    from server.services.c1c import C1CUnavailable, get_photo, photo_type
     sid = student.canvas_sid
-    if not sid:
+    if not sid and look_up_roster:
         sid = canvas_client.get_roster_student_ids(exam.offering_canvas_id).get(str(student.canvas_id))
         if sid:
             student.canvas_sid = sid
             db.session.commit()
-    if sid:
-        from server.cache import cache_store, cache_key_photo, cache_life_photo
-        import io
-        photo = cache_store.get(cache_key_photo(sid))
-        if photo is not None:
-            return send_file(io.BytesIO(photo), mimetype='image/jpeg')
-        from server.services.c1c import get_c1c_client
-        photo = get_c1c_client().get_student_photo(sid)
-        if photo is not None:
-            cache_store.set(cache_key_photo(sid), photo, timeout=cache_life_photo())
-            return send_file(io.BytesIO(photo), mimetype='image/jpeg')
-    return send_file('static/img/photo-placeholder.png', mimetype='image/png')
+    if not sid:
+        # not on the roster, or Canvas failed, which may pass: the browser asks again next time
+        return send_file('static/img/photo-placeholder.png', mimetype='image/png')
+    try:
+        photo = get_photo(sid)
+    except C1CUnavailable:
+        response = current_app.response_class('Photo not available yet; try again later.', status=503,
+                                              mimetype='text/plain')
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    if photo is None:
+        response = send_file('static/img/photo-placeholder.png', mimetype='image/png')
+        response.headers['Cache-Control'] = f'private, max-age={NO_PHOTO_BROWSER_CACHE_LIFE}'
+        return response
+    # photos were kept as they came before their type was checked: a cached one that isn't a photo is
+    # sent as a JPEG, which browsers won't run, since nosniff stops them guessing another type
+    response = send_file(io.BytesIO(photo), mimetype=photo_type(photo) or 'image/jpeg')
+    response.headers['Cache-Control'] = f'private, max-age={PHOTO_BROWSER_CACHE_LIFE}'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 # endregion
 
@@ -1440,5 +1463,28 @@ def preview_layout():
 @bp.route('/seats/<int:seat_id>/')
 def student_single_seat(seat_id):
     seat = Seat.query.filter_by(id=seat_id).first_or_404()
-    return render_template('seat.html', room=seat.room, seat=seat)
+    return render_template('seat.html', room=seat.room, seat=seat, own_seat=_is_own_seat(seat))
+
+
+def _is_own_seat(seat):
+    """Whether the signed-in user is the student assigned to the seat."""
+    return bool(current_user.is_authenticated and seat.assignment
+                and seat.assignment.student.canvas_id == str(current_user.canvas_id))
+
+
+@bp.route('/seats/<int:seat_id>/photo/<int:student_id>/')
+def student_own_photo(seat_id, student_id):
+    """
+    A student's own Cal1Card photo, on their seat's page. Anyone can open a seat's page, so only the
+    student assigned to the seat, signed in, gets its photo. The url names the student as well as the
+    seat, since browsers keep the photo for a week: if the seat goes to another student, their seat's
+    page asks for another url, so it shows their photo, not the one a shared browser kept for the
+    first student. Signing out doesn't clear that kept photo, which its url still opens.
+    """
+    seat = Seat.query.filter_by(id=seat_id).first_or_404()
+    if not _is_own_seat(seat) or seat.assignment.student.id != student_id:
+        abort(403)
+    # only by the student id an import stored: the roster lookup needs a staff role's Canvas token to
+    # see student ids, and with a student's it finds none and stops staff's lookups for a minute
+    return _photo_response(seat.room.exam, seat.assignment.student, look_up_roster=False)
 # endregion
