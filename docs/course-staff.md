@@ -171,21 +171,17 @@ When your rooms and students are ready, click the **Assign** icon (the clipboard
 then **Assign**. This seats every student who doesn't have a seat yet. **Reassign all assignments**
 gives everyone a new seat, and **Delete all assignments** unseats everyone.
 
-![Students page with a warning that ends "Seat with such preference does not exist or runs out"](https://github.com/berkeley-cdss/seating/assets/82516689/18a3fca9-c7b8-40ee-8e80-530cd96696ab)
+If the exam's rooms don't have enough seats for some students' preferences, the app seats no one and
+shows a warning ending "Seat with such preference does not exist or runs out". The warning names those
+students and the preference it couldn't meet. For example, if a student wants a `lefty` seat and every
+seat in the exam's rooms is right-handed, there is nowhere to put them.
 
-A warning like this means there aren't enough seats for some preference. Here a student wants a `lefty`
-seat, and the room has none: in its seating chart every seat is right-handed.
+To fix it, do one of these, then click **Assign** again:
 
-![2060 VLSB seating chart](https://github.com/berkeley-cdss/seating/assets/82516689/ca2d48cc-55f4-4c3e-8383-2854adff9e2c)
-
-To fix this, find a room that has the seats you need, or make a separate arrangement for that student.
-Here, staff add a small room with a `lefty` seat.
-
-![Rooms page listing Evans 10 and 2060 VLSB](https://github.com/berkeley-cdss/seating/assets/82516689/3c0ce1f3-fd23-4389-8cc1-f130d18b8334)
-
-Back on the students page, **Assign** now works.
-
-![Students page with every student assigned a seat](https://github.com/berkeley-cdss/seating/assets/82516689/c2f286a6-c6a1-4a2f-b647-38b7f864631b)
+- Add a room that has the seats you need. Open a room's seating chart to see which attributes its seats
+  have.
+- Change the students' preferences, if the preference isn't needed or was entered by mistake.
+- Make a separate arrangement for those students, and seat them by hand (below).
 
 To seat one student by hand, click the **Assign** icon on their row. Click a seat in the chart (or type
 its ID), and check **Ignore Restrictions?** to seat them somewhere that doesn't match their preferences.
@@ -250,7 +246,16 @@ The first row names the columns, in any order and in any case:
 The other columns of the [export](#exporting-students) (`emailed`, `room id`, `public seat url`) are
 reserved, so they can't be used as preference names.
 
-![Example student sheet](https://github.com/berkeley-cdss/seating/assets/82516689/b68def84-c4ca-45a9-ada5-3e106810d138)
+For example:
+
+| canvas id | email | name | student id | lefty | front | room:23 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1234567 | oski@berkeley.edu | Oski Bear | 3030000001 | true | | |
+| 1234568 | ada@berkeley.edu | Ada Lovelace | 3030000002 | | false | |
+| 1234569 | alan@berkeley.edu | Alan Turing | 3030000003 | | | true |
+
+Oski wants a left-handed seat, Ada avoids the front, and Alan must sit in the exam's room with ID 23
+(see [Room preferences](#room-preferences)). Blank cells are no preference.
 
 ## Import options
 
@@ -276,7 +281,20 @@ Each row of a room sheet is a seat. The columns:
 - Every other column is an attribute, such as `lefty`, `aisle` or `AlternateSeating1`. `TRUE` means the
   seat has it; anything else, including blank, means it doesn't.
 
-![Example room sheet](https://github.com/berkeley-cdss/seating/assets/82516689/8d62e157-5efe-41ed-9a64-5141998f88f8)
+For example:
+
+| row | seat | x | y | lefty | aisle | AlternateSeating1 | count |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 1 | | | TRUE | TRUE | TRUE | |
+| A | 2 | | | | | | |
+| A | 3 | | | | TRUE | TRUE | |
+| B | 1 | 0.5 | | | TRUE | | |
+| B | 2 | | | | | TRUE | |
+| | | | | TRUE | | | 4 |
+
+Row A is drawn left to right, and row B on the next line, shifted half a seat to the right. A1 is a
+left-handed aisle seat. A1, A3 and B2 make up the `AlternateSeating1` layout. The last row adds four
+movable left-handed seats.
 
 These rows describe *fixed* seats, which have a name and a place in the chart. A room can also have
 *movable* seats (loose chairs), which have neither but can still be assigned. For those, leave `row` and
