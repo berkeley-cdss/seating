@@ -236,7 +236,9 @@ Then click **Import**.
 
 The first row names the columns, in any order and in any case:
 
-- **Required:** `canvas id`, `email` and `name`.
+- **Required:** `canvas id`, `email` and `name`. The Canvas ID is the student's bCourses user ID, so the
+  column may also be called `bcourses id`. The Canvas roster import and the [export](#exporting-students)
+  fill it in for you.
 - **Optional:** `student id`.
 - **Preferences:** one column per attribute, such as `lefty`. `true` means the student wants it,
   `false` means they avoid it, and blank means no preference. A `room:<room id>` column does the same
