@@ -168,7 +168,7 @@ import the file again.
 ## Step 7: Assign seats
 
 When your rooms and students are ready, click the **Assign** icon (the clipboard) on the students page,
-then **Assign**. This seats every student who doesn't have a seat yet. **Reassign all assignments**
+then **Assign students without assignments**. This seats every student who doesn't have a seat yet. **Reassign all assignments**
 gives everyone a new seat, and **Delete all assignments** unseats everyone.
 
 If the exam's rooms don't have enough seats for some students' preferences, the app seats no one and
@@ -176,7 +176,7 @@ shows a warning ending "Seat with such preference does not exist or runs out". T
 students and the preference it couldn't meet. For example, if a student wants a `lefty` seat and every
 seat in the exam's rooms is right-handed, there is nowhere to put them.
 
-To fix it, do one of these, then click **Assign** again:
+To fix it, do one of these, then click **Assign students without assignments** again:
 
 - Add a room that has the seats you need. Open a room's seat map to see which attributes its seats
   have.
