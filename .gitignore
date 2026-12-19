@@ -116,6 +116,6 @@ setup*.sh
 .vscode/
 .claude/
 .idea/
-mypy_cache/
+.mypy_cache/
 .ruff_cache/
 *.swp
