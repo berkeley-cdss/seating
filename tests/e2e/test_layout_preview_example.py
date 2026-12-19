@@ -1,7 +1,7 @@
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
-PREVIEW_URL = 'http://localhost:5000/layouts/preview/'
+PREVIEW_URL = 'http://localhost:5000/room_preview/'
 
 
 def test_example_button_previews_the_example_room(get_authed_driver, seeded_db):

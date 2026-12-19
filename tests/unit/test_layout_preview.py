@@ -327,18 +327,28 @@ def authed_client(seeded_db, login_as):
 @pytest.mark.app_config(WTF_CSRF_ENABLED=False)
 class TestPreviewLayoutPage:
     def test_page_requires_login(self, client):
-        response = client.get('/layouts/preview/')
+        response = client.get('/room_preview/')
         assert response.status_code == 302
 
-    def test_page_offers_an_upload_form(self, authed_client):
+    def test_old_address_redirects_here(self, authed_client):
         response = authed_client.get('/layouts/preview/')
+        assert response.status_code == 308
+        assert response.headers['Location'].endswith('/room_preview/')
+
+    def test_old_address_still_previews_a_posted_room(self, authed_client):
+        response = authed_client.post('/layouts/preview/', data={'text': SAMPLE_CSV}, follow_redirects=True)
+        assert response.status_code == 200
+        assert response.data.count(b'class="layout-seat"') == 7
+
+    def test_page_offers_an_upload_form(self, authed_client):
+        response = authed_client.get('/room_preview/')
         assert response.status_code == 200
         assert b'Room Preview' in response.data
         assert b'upload_csv_file' in response.data
         assert b'layout-csv-text' in response.data
 
     def test_pasted_csv_renders_every_seat(self, authed_client):
-        response = authed_client.post('/layouts/preview/', data={'text': SAMPLE_CSV})
+        response = authed_client.post('/room_preview/', data={'text': SAMPLE_CSV})
         assert response.status_code == 200
         assert response.data.count(b'class="layout-seat"') == 7
         assert b'alt1 (3)' in response.data  # a layout keeps its own heading
@@ -346,7 +356,7 @@ class TestPreviewLayoutPage:
     def test_uploaded_csv_renders_every_seat(self, authed_client):
         import io
         data = {'file': (io.BytesIO(SAMPLE_CSV.encode()), 'room.csv')}
-        response = authed_client.post('/layouts/preview/', data=data,
+        response = authed_client.post('/room_preview/', data=data,
                                       content_type='multipart/form-data')
         assert response.status_code == 200
         assert response.data.count(b'class="layout-seat"') == 7
@@ -354,7 +364,7 @@ class TestPreviewLayoutPage:
     def test_uploaded_tsv_renders_every_seat(self, authed_client):
         import io
         data = {'file': (io.BytesIO(SAMPLE_CSV.replace(',', '\t').encode()), 'room.tsv')}
-        response = authed_client.post('/layouts/preview/', data=data,
+        response = authed_client.post('/room_preview/', data=data,
                                       content_type='multipart/form-data')
         assert response.status_code == 200
         assert response.data.count(b'class="layout-seat"') == 7
@@ -362,25 +372,25 @@ class TestPreviewLayoutPage:
     def test_an_upload_with_a_byte_order_mark_is_read(self, authed_client):
         import io
         data = {'file': (io.BytesIO(SAMPLE_CSV.encode('utf-8-sig')), 'room.csv')}
-        response = authed_client.post('/layouts/preview/', data=data,
+        response = authed_client.post('/room_preview/', data=data,
                                       content_type='multipart/form-data')
         assert response.status_code == 200
         assert response.data.count(b'class="layout-seat"') == 7
 
     def test_pasted_rows_render_every_seat(self, authed_client):
-        response = authed_client.post('/layouts/preview/',
+        response = authed_client.post('/room_preview/',
                                       data={'text': SAMPLE_CSV.replace(',', '\t')})
         assert response.status_code == 200
         assert response.data.count(b'class="layout-seat"') == 7
 
     def test_empty_submission_is_rejected(self, authed_client):
-        response = authed_client.post('/layouts/preview/', data={'text': '  '})
+        response = authed_client.post('/room_preview/', data={'text': '  '})
         assert response.status_code == 200
         assert b'Upload a file, or paste the rows from a spreadsheet.' in response.data
         assert b'class="layout-seat"' not in response.data
 
     def test_csv_without_required_columns_is_reported(self, authed_client):
-        response = authed_client.post('/layouts/preview/', data={'text': 'name\nA1\n'})
+        response = authed_client.post('/room_preview/', data={'text': 'name\nA1\n'})
         assert response.status_code == 200
         assert b'preview the seat map: Missing compulsory columns' in response.data
         assert b'class="layout-seat"' not in response.data

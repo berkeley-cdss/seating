@@ -83,7 +83,7 @@ def test_room_save_error_hides_the_exception(staff, database_goes_down):
 
 
 def test_layout_preview_of_a_file_that_is_not_utf8(staff):
-    response = staff.post('/layouts/preview/', data={
+    response = staff.post('/room_preview/', data={
         'file': (io.BytesIO('row,seat\nA,1\n'.encode('utf-16')), 'room.csv'), 'submit': 'y',
     }, content_type='multipart/form-data')
     assert response.status_code == 200
@@ -449,7 +449,7 @@ def test_canvas_roster_import_error_hides_the_exception(staff, monkeypatch):
 
 def test_layout_preview_error_hides_the_exception(staff, monkeypatch):
     monkeypatch.setattr(server.views, 'get_layout_preview_from_text', _db_error)
-    response = staff.post('/layouts/preview/', data={'text': 'row,seat\nA,1\n'})
+    response = staff.post('/room_preview/', data={'text': 'row,seat\nA,1\n'})
     assert re.search(r"Couldn(&#39;|')t preview the seat map due to an unexpected error \(ref [0-9a-f]{8}\)\.",
                      response.text)
     assert 'oski' not in response.text

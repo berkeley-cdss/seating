@@ -42,7 +42,7 @@ STAFF_PAGES = [
     (f'{EXAM_URL}/students/1/assign/', 'assign_single.html'),
     (f'{EXAM_URL}/students/1/email/', 'email.html'),
     ('/seats/1/', 'seat.html'),
-    ('/layouts/preview/', 'preview_layout.html'),
+    ('/room_preview/', 'preview_layout.html'),
 ]
 # rendered by test_add_courses_page_renders: it redirects when every course you teach is already added
 ADD_COURSES_PAGE = ('/offerings/new', 'new_offerings.html')
