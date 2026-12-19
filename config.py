@@ -44,7 +44,7 @@ class ConfigBase(object):
     def __init__(self):
         getenv = self.getenv
         self.SERVER_BASE_URL = getenv('SERVER_BASE_URL', "http://localhost:5000/")
-        self.WIKI_BASE_URL = getenv('WIKI_BASE_URL', "https://github.com/berkeley-cdss/seating/wiki/")
+        self.DOCS_URL = getenv('DOCS_URL', "https://github.com/berkeley-cdss/seating/blob/main/docs/README.md")
 
         # Coogle Service Account Cred setup
         self.GCP_SA_CRED_TYPE = getenv('GCP_SA_CRED_TYPE', GcpSaCredType.FILE.value)
