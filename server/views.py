@@ -1408,7 +1408,7 @@ def _photo_response(exam, student, look_up_roster=True):
 
 @bp.app_context_processor
 def inject_env_vars():
-    return dict(wiki_base_url=current_app.config.get('WIKI_BASE_URL'))
+    return dict(docs_url=current_app.config.get('DOCS_URL'))
 
 
 @bp.route('/favicon.ico')

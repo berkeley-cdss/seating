@@ -27,10 +27,9 @@ The app is behind Canvas (bCourses) authentication, so only Berkeley affiliates 
 
 ## Get Started!
 
-- If you are an instructor or a course staff member who wants to use this app for your course, see [here](wiki/for-course-staff).
-- If you are a developer or maintainer that works with this app, see [here](wiki/for-developers).
-- To change the database schema, see [Database Migrations](docs/migrations.md).
-- To deploy to staging or production, or roll back, see [Deploying](docs/deploying.md).
-- If you are a student, see [here](wiki/for-students).
-- To preview a room spreadsheet or build a new seating layout, see [Seating Layout Preview](Seating-Layout-Preview).
-- For an audit of the Wheeler 150 room tabs against the official floor plan, see [Wheeler 150 Room Layouts](Wheeler-150-Room-Layouts).
+The [documentation](docs/README.md) has guides for each audience:
+
+- Instructors and course staff: [For Course Staff](docs/course-staff.md).
+- Students: [For Students](docs/students.md).
+- To preview a room spreadsheet or build a new seating layout: [Seating Layout Preview](docs/layout-preview.md).
+- Developers and maintainers: [For Developers](docs/developers.md), [Database Migrations](docs/migrations.md) and [Deploying](docs/deploying.md).

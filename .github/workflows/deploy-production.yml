@@ -243,7 +243,7 @@ jobs:
             FLASK_ENV=production
             RUN_MIGRATIONS=${{ github.event_name == 'push' }}
             SERVER_BASE_URL=https://seating-272077945922.us-west1.run.app/
-            WIKI_BASE_URL=https://github.com/berkeley-cdss/seating/wiki/
+            DOCS_URL=https://github.com/berkeley-cdss/seating/blob/main/docs/README.md
             CANVAS_SERVER_URL=https://bcourses.berkeley.edu/
             C1C_API_DOMAIN=https://c1c-api.sait-west.berkeley.edu
             C1C_PHOTO_CACHE_LIFE=7776000
