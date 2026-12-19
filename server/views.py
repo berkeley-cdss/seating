@@ -1425,10 +1425,19 @@ def students_template():
 
 
 @bp.route('/layouts/preview/', methods=['GET', 'POST'])
+def old_preview_layout():
+    """
+    Path: /layouts/preview, the page's old address: sends old links and bookmarks to /room_preview.
+    308 keeps a POST a POST.
+    """
+    return redirect(url_for('views.preview_layout'), code=308)
+
+
+@bp.route('/room_preview/', methods=['GET', 'POST'])
 @login_required
 def preview_layout():
     """
-    Path: /layouts/preview
+    Path: /room_preview
     A scratchpad for seat maps: upload (or paste) the same room CSV the
     import flow accepts, look at the resulting seat map, highlight the seats
     belonging to a layout or attribute, and toggle seats to build a new layout.
