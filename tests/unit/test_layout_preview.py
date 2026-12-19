@@ -20,7 +20,7 @@ from server.services.csv import parse_csv_str, sniff_delimiter
 
 # The column vocabulary of the standard room sheet, whose tabs are exported as
 # CSV to get here. Rows are two seats of a row, a walkway gap and movable seats.
-MASTER_SHEET_CSV = (
+STANDARD_SHEET_CSV = (
     "Row,Seat,X,Y,Reserved,Lefty,Righty,Aisle,Front,Back,Table,"
     "AlternateSeating1,AlternateSeating2,2/3 Seating,WalkingRow,Broken,Count\n"
 ) + """A,1,1,,,,TRUE,TRUE,TRUE,,,TRUE,,TRUE,,,
@@ -258,8 +258,8 @@ class TestDelimiters:
         assert sniff_delimiter('\ufeffRow\tSeat\nA\t1\n') == '\t'
 
     def test_pasted_rows_give_the_same_layout_as_the_csv(self):
-        as_csv = preview_from_csv(MASTER_SHEET_CSV)
-        as_tsv = preview_from_csv(MASTER_SHEET_CSV.replace(',', '\t'))
+        as_csv = preview_from_csv(STANDARD_SHEET_CSV)
+        as_tsv = preview_from_csv(STANDARD_SHEET_CSV.replace(',', '\t'))
         assert as_tsv['counts'] == as_csv['counts']
         assert [s['label'] for s in as_tsv['seats']] == [s['label'] for s in as_csv['seats']]
 
@@ -285,11 +285,11 @@ class TestDelimiters:
         assert layouts == ['150Wheeler', '2/3 Seating', 'AlternateSeating1']
 
 
-class TestMasterSheetLayout:
+class TestStandardSheetLayout:
     """The columns a room tab of the standard room sheet actually uses."""
 
     def setup_method(self):
-        self.preview = preview_from_csv(MASTER_SHEET_CSV)
+        self.preview = preview_from_csv(STANDARD_SHEET_CSV)
 
     def test_every_seat_is_read(self):
         assert self.preview['counts'] == {'total': 8, 'fixed': 4, 'movable': 4, 'broken': 1}

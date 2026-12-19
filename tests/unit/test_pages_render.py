@@ -25,7 +25,7 @@ STAFF_PAGES = [
     (f'{EXAM_URL}/edit/', 'upsert_exam.html'),
     (f'{EXAM_URL}/rooms/import/', 'new_room.html'),
     (f'{EXAM_URL}/rooms/import/from_custom_sheet/', 'new_room.html'),
-    (f'{EXAM_URL}/rooms/import/from_master_sheet/', 'new_room.html'),
+    (f'{EXAM_URL}/rooms/import/from_standard_sheet/', 'new_room.html'),
     (f'{EXAM_URL}/rooms/import/from_csv_upload/', 'new_room.html'),
     (f'{EXAM_URL}/rooms/import/from_manual/', 'upsert_room.html'),
     (f'{EXAM_URL}/rooms/1/', 'room.html'),
@@ -67,7 +67,7 @@ def rendered_templates(app):
 
 
 @pytest.fixture(autouse=True)
-def master_sheet(monkeypatch):
+def standard_sheet(monkeypatch):
     # the standard room sheet page lists the sheet's tabs from Google Sheets
     monkeypatch.setattr(views, 'get_spreadsheet_tabs', lambda sheet_url: ['Soda 999'])
 

@@ -468,12 +468,12 @@ def _save_new_room(room, say_so=True):
     return saved
 
 
-def _master_sheet_tabs():
+def _standard_sheet_tabs():
     """
     The standard room sheet's tabs, one per room, and None; or no tabs, and why they can't be listed.
     The page's other ways to import a room don't need the sheet, so it still works without it.
     """
-    url = current_app.config.get('MASTER_ROOM_SHEET_URL')
+    url = current_app.config.get('STANDARD_ROOM_SHEET_URL')
     if not url:
         return [], "No standard room sheet is set up for Seating, so import the room another way."
     try:
@@ -495,14 +495,14 @@ def import_room(exam):
     Path: /offerings/<canvas_id>/exams/<exam_name>/rooms/import
     """
     new_form = RoomForm()
-    tabs, master_sheet_problem = _master_sheet_tabs()
+    tabs, standard_sheet_problem = _standard_sheet_tabs()
     choose_form = ChooseRoomForm(room_list=tabs)
     upload_form = UploadRoomForm()
     return render_template('new_room.html',
                            exam=exam, new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'),
-                           master_sheet_problem=master_sheet_problem)
+                           standard_sheet_url=current_app.config.get('STANDARD_ROOM_SHEET_URL'),
+                           standard_sheet_problem=standard_sheet_problem)
 
 
 @bp.route('/<exam:exam>/rooms/import/from_custom_sheet/', methods=['GET', 'POST'])
@@ -529,30 +529,30 @@ def import_room_from_custom_sheet(exam):
                            new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
                            room=room,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'))
+                           standard_sheet_url=current_app.config.get('STANDARD_ROOM_SHEET_URL'))
 
 
-@bp.route('/<exam:exam>/rooms/import/from_master_sheet/', methods=['GET', 'POST'])
-def import_room_from_master_sheet(exam):
+@bp.route('/<exam:exam>/rooms/import/from_standard_sheet/', methods=['GET', 'POST'])
+def import_room_from_standard_sheet(exam):
     """
     Path: /offerings/<canvas_id>/exams/<exam_name>/rooms/import/choose
     """
     # a failed save rolls back, which expires the exam
     exam_url = url_for('views.exam', exam=exam)
     new_form = RoomForm()
-    tabs, master_sheet_problem = _master_sheet_tabs()
+    tabs, standard_sheet_problem = _standard_sheet_tabs()
     choose_form = ChooseRoomForm(room_list=tabs)
     upload_form = UploadRoomForm()
-    if master_sheet_problem:
+    if standard_sheet_problem:
         # without its tabs, every room chosen would be refused as not a choice: say why instead
-        flash(master_sheet_problem, 'error')
+        flash(standard_sheet_problem, 'error')
     elif choose_form.validate_on_submit():
         # one message for all the rooms imported: flashes are kept in the session cookie, which is small
         imported = 0
         for r in choose_form.rooms.data:
             f = RoomForm(
                 display_name=r,
-                sheet_url=current_app.config.get("MASTER_ROOM_SHEET_URL"),
+                sheet_url=current_app.config.get("STANDARD_ROOM_SHEET_URL"),
                 sheet_range=r)
             room = _prepare_room(r, lambda: get_room_from_google_spreadsheet(exam, f))
             if room and _save_new_room(room, say_so=False):
@@ -567,8 +567,8 @@ def import_room_from_master_sheet(exam):
                            exam=exam,
                            new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'),
-                           master_sheet_problem=master_sheet_problem)
+                           standard_sheet_url=current_app.config.get('STANDARD_ROOM_SHEET_URL'),
+                           standard_sheet_problem=standard_sheet_problem)
 
 
 @bp.route('/<exam:exam>/rooms/import/from_csv_upload/', methods=['GET', 'POST'])
@@ -594,7 +594,7 @@ def import_room_from_csv_upload(exam):
                            exam=exam,
                            new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'))
+                           standard_sheet_url=current_app.config.get('STANDARD_ROOM_SHEET_URL'))
 
 
 @bp.route('/<exam:exam>/rooms/import/from_manual/', methods=['GET', 'POST'])
