@@ -13,7 +13,7 @@ Check out our [presentation slidedeck](https://docs.google.com/presentation/d/1U
 
 The app allows you to manage all your course exams. As course staff, you will be able to create, edit and delete exams, rooms/seats and student rosters, manage seating assignment, and email students about their assignments. As a student, you will be able to see your seating assignments.
 
-The app is behind Canvas (bCourses) authentication, so only Berkeley affiliates can access the app. Only individuals that are enrolled in a certain course can access the app for that course - the type of enrollment (student, staff, etc.) fetched from Canvas determines the level of access.
+The app is behind bCourses (Canvas) authentication, so only Berkeley affiliates can access the app. Only individuals that are enrolled in a certain course can access the app for that course - the type of enrollment (student, staff, etc.) fetched from bCourses determines the level of access.
 
 ## Features and Benefits
 
@@ -31,5 +31,5 @@ The [documentation](docs/README.md) has guides for each audience:
 
 - [Instructors and course staff](docs/course-staff.md).
 - [Students](docs/students.md).
-- To preview a room spreadsheet or build a new seating layout: [Seating Layout Preview](docs/layout-preview.md).
+- To preview a room spreadsheet or build a new seating layout: [Room Preview](docs/layout-preview.md).
 - [Developers and maintainers](docs/developers.md), [Database Migrations](docs/migrations.md) and [Deploying](docs/deploying.md).
