@@ -11,6 +11,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 .cache/
 
 # Secrets and local config - never bake these into an image
@@ -32,12 +33,18 @@ htmlcov/
 .coverage.*
 coverage.xml
 
-# Editor and OS files
+# Editor, agent and OS files
 .vscode
+.idea
+.claude
+*.swp
 **/.DS_Store
 
-# Docs and dev-only tooling
+# Docs and dev-only tooling (the app links to docs/ on GitHub, it never reads it)
+docs/
 README.md
+Dockerfile
+.dockerignore
 codecov.yml
 .flake8
 requirements-dev.txt
