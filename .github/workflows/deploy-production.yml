@@ -256,7 +256,7 @@ jobs:
             CLOUD_SQL_INSTANCE=production-cdss-web-apps:us-west1:production-cdss-web-apps-1
             DB_USER=seating-app@production-cdss-web-apps.iam
             DB_NAME=seating
-            MASTER_ROOM_SHEET_URL=https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA/edit?usp=sharing
+            STANDARD_ROOM_SHEET_URL=https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA/edit?usp=sharing
           secrets: |
             SECRET_KEY=seating-secret-key:latest
             CANVAS_CLIENT_ID=seating-canvas-client-id:latest

@@ -59,15 +59,15 @@
   </div>
 
   <div class="tab-pane" id="choice-panel" role="tabpanel" aria-labelledby="choice-tab" tabindex="0">
-    {% if master_sheet_url %}
+    {% if standard_sheet_url %}
     <div class="mb-3">
-    Standard room sheet URL: <a href="{{ master_sheet_url }}" target="_blank">{{ master_sheet_url }}</a>
+    Standard room sheet URL: <a href="{{ standard_sheet_url }}" target="_blank">{{ standard_sheet_url }}</a>
     </div>
     {% endif %}
-    {% if master_sheet_problem %}
-    <p class="text-danger">{{ master_sheet_problem }}</p>
+    {% if standard_sheet_problem %}
+    <p class="text-danger">{{ standard_sheet_problem }}</p>
     {% else %}
-    <form action="{{ url_for('views.import_room_from_master_sheet', exam=exam) }}" method="post">
+    <form action="{{ url_for('views.import_room_from_standard_sheet', exam=exam) }}" method="post">
       {{ choose_form.hidden_tag() }}
       <div class="checkbox">{{ choose_form.rooms }}</div>
       <div class="row">

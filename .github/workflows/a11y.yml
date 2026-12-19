@@ -22,7 +22,7 @@ jobs:
       CANVAS_SERVER_URL: ${{ vars.CANVAS_SERVER_URL || 'https://canvas.example.edu' }}
       CANVAS_CLIENT_ID: ${{ secrets.CANVAS_CLIENT_ID || 'test' }}
       CANVAS_CLIENT_SECRET: ${{ secrets.CANVAS_CLIENT_SECRET || 'test' }}
-      MASTER_ROOM_SHEET_URL: ${{ vars.MASTER_ROOM_SHEET_URL }}
+      STANDARD_ROOM_SHEET_URL: ${{ vars.STANDARD_ROOM_SHEET_URL }}
     steps:
       - uses: actions/checkout@v7
       - name: Bootstrap
