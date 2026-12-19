@@ -70,10 +70,12 @@
               <li class="nav-item"><a class="nav-link" href="{{ url_for('views.students', exam=exam) }}">Students</a></li>
               <li class="nav-item"><a class="nav-link" href="{{ url_for('views.offering', offering=exam.offering) }}">All Exams</a></li>
             {% endif %}
-            <li class="nav-item"><a class="nav-link" href="{{ url_for('views.index') }}">Offerings</a></li>
+            {% if current_user.is_authenticated %}
+              <li class="nav-item"><a class="nav-link" href="{{ url_for('views.index') }}">Offerings</a></li>
+            {% endif %}
             <li class="nav-item"><a class="nav-link" href="{{ docs_url }}" target="_blank">Docs</a></li>
             {% if current_user.is_authenticated %}
-              <li class="nav-item"><a class="nav-link" href="{{ url_for('views.preview_layout') }}">Layout Preview</a></li>
+              <li class="nav-item"><a class="nav-link" href="{{ url_for('views.preview_layout') }}">Seat Map Preview</a></li>
               <li class="nav-item dropdown">
                 <a id="auth-menu" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                   {{ current_user.name }}
@@ -82,13 +84,13 @@
                   <li>
                     {# a form post, so other sites can't sign users out with a link #}
                     <form method="POST" action="{{ url_for('auth.logout') }}">
-                      <button type="submit" class="dropdown-item">Log Out</button>
+                      <button type="submit" class="dropdown-item">Log out</button>
                     </form>
                   </li>
                 </ul>
               </li>
             {% else %}
-              <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login') }}">Login</a></li>
+              <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login') }}">Log in</a></li>
             {% endif %}
           </ul>
         </div>

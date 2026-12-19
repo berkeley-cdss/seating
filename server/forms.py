@@ -18,7 +18,7 @@ class MultiCheckboxField(SelectMultipleField):
 
 
 class ChooseCourseOfferingForm(FlaskForm):
-    submit = SubmitField('import')
+    submit = SubmitField('Import')
     offerings = MultiCheckboxField('select_offerings')
 
     def __init__(self, offering_list=None, *args, **kwargs):
@@ -35,7 +35,7 @@ class ExamFormBase(FlaskForm):
                                render_kw={"placeholder": "Midterm 1"})
     active = BooleanField('active', default=True)
 
-    cancel = SubmitField('cancel')
+    cancel = SubmitField('Cancel')
 
 
 # Turns a display name into its internal name, like 'Midterm 2' -> 'midterm_2'.
@@ -46,7 +46,7 @@ def clean_exam_name(display_name):
 
 
 class ExamForm(ExamFormBase):
-    submit = SubmitField('create')
+    submit = SubmitField('Create')
 
     # Refuses a display name whose internal name would be empty or clash with other exam URLs.
     def validate_display_name(self, field):
@@ -58,7 +58,7 @@ class ExamForm(ExamFormBase):
 
 
 class EditExamForm(ExamFormBase):
-    submit = SubmitField('make edits')
+    submit = SubmitField('Make edits')
 
 
 class RoomFormBase(FlaskForm):
@@ -70,12 +70,12 @@ class RoomForm(RoomFormBase):
     display_name = StringField('display_name', [InputRequired()])
     sheet_url = StringField('sheet_url', [URL(), InputRequired()])
     sheet_range = StringField('sheet_range', [InputRequired()])
-    preview_room = SubmitField('preview')
-    create_room = SubmitField('create')
+    preview_room = SubmitField('Preview')
+    create_room = SubmitField('Create')
 
 
 class ChooseRoomForm(RoomFormBase):
-    submit = SubmitField('import')
+    submit = SubmitField('Import')
     rooms = MultiCheckboxField('select_rooms')
 
     def __init__(self, room_list=None, *args, **kwargs):
@@ -85,7 +85,7 @@ class ChooseRoomForm(RoomFormBase):
 
 
 class UploadRoomForm(RoomFormBase):
-    submit = SubmitField('upload')
+    submit = SubmitField('Upload')
     file = FileField('Choose File', validators=[
         FileRequired(),
         FileAllowed(['csv'], 'CSV files only!')
@@ -100,7 +100,7 @@ class PreviewLayoutForm(FlaskForm):
     ])
     text = TextAreaField('text', render_kw={
         "placeholder": "row,seat,lefty,righty,broken\nA,1,TRUE,,\nA,2,,TRUE,TRUE\n..."})
-    submit = SubmitField('preview layout')
+    submit = SubmitField('Preview room')
 
     def validate(self, extra_validators=None):
         if not super().validate(extra_validators):
@@ -120,8 +120,8 @@ class MovableSeatSubForm(NoCsrfForm):
 class EditRoomForm(RoomFormBase):
     display_name = StringField('display_name', [InputRequired()])
     movable_seats = FieldList(FormField(MovableSeatSubForm), min_entries=0)
-    submit = SubmitField('make edits')
-    cancel = SubmitField('cancel')
+    submit = SubmitField('Make edits')
+    cancel = SubmitField('Cancel')
 
 
 class ImportStudentFormBase(FlaskForm):
@@ -138,7 +138,7 @@ class ImportStudentFormBase(FlaskForm):
         (UpdatedRowImportStrategy.IGNORE.value, "Keep as they are")],
         default=UpdatedRowImportStrategy.MERGE.value,
         validators=[DataRequired()])
-    # merge by default: a Canvas roster has no preference columns, so replacing would clear them all
+    # merge by default: a bCourses roster has no preference columns, so replacing would clear them all
     updated_preference_import_strategy = SelectField('updated_preference_import_strategy', choices=[
         (UpdatedRowImportStrategy.MERGE.value, "Add the import's preferences to theirs (merge)"),
         (UpdatedRowImportStrategy.OVERWRITE.value, "Replace their preferences with the import's, blanks included (overwrite)"),
@@ -155,7 +155,7 @@ class ImportStudentFormBase(FlaskForm):
         (MissingRowImportStrategy.DELETE.value, "Remove them, and their seat assignment")],
         default=MissingRowImportStrategy.IGNORE.value,
         validators=[DataRequired()])
-    submit = SubmitField('import')
+    submit = SubmitField('Import')
 
 
 class ImportStudentsForm(ImportStudentFormBase):
@@ -166,7 +166,7 @@ class ImportStudentsForm(ImportStudentFormBase):
     file = FileField('file', validators=[
         Optional(), FileAllowed(['csv', 'tsv', 'txt', 'xlsx'], 'Choose a CSV, TSV or Excel (.xlsx) file')])
     text = TextAreaField('text', [Optional()], render_kw={
-        "placeholder": "canvas id,email,name\n123456,x@y.z,John\n..."})
+        "placeholder": "bcourses id,email,name\n123456,x@y.z,John\n..."})
     sheet_url = StringField('sheet_url', [Optional(), URL()])
     sheet_range = StringField('sheet_range', [Optional()])
 
@@ -180,8 +180,8 @@ class EditStudentsFormBase(FlaskForm):
     avoids = StringField('avoids')
     room_wants = MultiCheckboxField('room_wants')
     room_avoids = MultiCheckboxField('room_avoids')
-    submit = SubmitField('make edits')
-    cancel = SubmitField('cancel')
+    submit = SubmitField('Make edits')
+    cancel = SubmitField('Cancel')
 
     def __init__(self, room_list=None, *args, **kwargs):
         super(EditStudentsFormBase, self).__init__(*args, **kwargs)
@@ -208,11 +208,11 @@ class EditStudentsForm(EditStudentsFormBase):
 class DeleteStudentForm(FlaskForm):
     emails = TextAreaField('emails')
     use_all_emails = BooleanField('use_all_emails')
-    submit = SubmitField('delete by emails')
+    submit = SubmitField('Delete by emails')
 
 
 class RemoveDeletedRoomPreferencesForm(FlaskForm):
-    submit = SubmitField('remove deleted rooms')
+    submit = SubmitField('Remove deleted rooms')
 
 
 class AssignForm(FlaskForm):
@@ -224,8 +224,8 @@ class AssignForm(FlaskForm):
 class AssignSingleForm(FlaskForm):
     ignore_restrictions = BooleanField('ignore restrictions')
     seat_id = StringField('seat_id')
-    just_delete = SubmitField('just delete')
-    submit = SubmitField('assign')
+    just_delete = SubmitField('Just delete')
+    submit = SubmitField('Assign')
 
 
 def known_variables(known):
@@ -255,11 +255,11 @@ class EmailForm(EmailPreviewForm):
     to_addr = StringField('to_addr', [Optional()])
     cc_addr = StringField('cc_addr', [])
     bcc_addr = StringField('bcc_addr', [])
-    submit = SubmitField('send')
+    submit = SubmitField('Send')
     # a test fills in the email with one student's seat and sends it to a staff member instead
     # only checked when sending a test, so a regular send works even when no student has a seat
     test_to_addr = StringField('test_to_addr', [Optional(), Email()])
-    send_test = SubmitField('send test')
+    send_test = SubmitField('Send test')
 
 
 class DevLoginForm(FlaskForm):
@@ -267,4 +267,4 @@ class DevLoginForm(FlaskForm):
     user_id = StringField('user_id', [InputRequired()],
                           filters=[lambda value: value.strip() if value else value],
                           render_kw={"placeholder": "123456"})
-    submit = SubmitField('login')
+    submit = SubmitField('Log in')

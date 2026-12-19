@@ -43,7 +43,7 @@ def dev_login_page():
                 return oauth_provider().authorize_redirect(
                     url_for('auth.authorized', _external=True, _scheme="http"),
                     user_id=user_id)
-            flash(f"No seeded user has Canvas ID {user_id}. Pick one of the users below.", 'error')
+            flash(f"No seeded user has bCourses ID {user_id}. Pick one of the users below.", 'error')
         for field, errors in form.errors.items():
             for error in errors:
                 flash("{}: {}".format(field, error), 'error')

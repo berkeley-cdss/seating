@@ -20,7 +20,7 @@
         {{ offering.name }}
       </a>
       {% call macros.post_button(url_for('views.hide_offering', offering=offering), 'Hide ' ~ offering.name,
-          confirm='Hide this offering? Its exams are kept, and importing it again from Canvas shows it again.',
+          confirm='Hide this offering? Its exams are kept, and importing it again from bCourses shows it again.',
           **{'data-bs-toggle': 'tooltip', 'data-bs-title': 'Hide'}) -%}
         <i class="bi bi-eye-slash" aria-hidden="true"></i>
       {%- endcall %}
@@ -28,7 +28,7 @@
   {% endfor %}
   </ul>
   <div class="text-center mb-4">
-    <a class="btn btn-primary" href="{{ url_for('views.add_offerings') }}">Import courses from canvas</a>
+    <a class="btn btn-primary" href="{{ url_for('views.add_offerings') }}">Import courses from bCourses</a>
   </div>
   <h2 class="h4">Student Course Offerings</h2>
   <p>You are a student of the following course offerings that already have exams set up. You can view your own seat assignments and exam schedules. If you expect to see a course here but it is not here, your course staff may not have yet set up exams. First try logging out and signing in again. If they still do not appear, contact your course staff.

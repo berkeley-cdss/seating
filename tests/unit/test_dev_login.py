@@ -69,7 +69,7 @@ class TestDevLoginPage:
     def test_an_unknown_id_is_explained_rather_than_crashing(self, client):
         response = client.post('/dev_login/', data={'user_id': '999999'}, follow_redirects=True)
         assert response.status_code == 200
-        assert b'No seeded user has Canvas ID 999999' in response.data
+        assert b'No seeded user has bCourses ID 999999' in response.data
 
     @pytest.mark.app_config(WTF_CSRF_ENABLED=False)  # these tests are not about the CSRF token
     def test_a_missing_id_is_reported(self, client):

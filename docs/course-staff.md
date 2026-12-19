@@ -4,9 +4,9 @@ This guide is for instructors and course staff who use the seating tool to run e
 setting up one exam from start to finish, then covers importing, exporting and room preferences in more
 detail.
 
-The rooms the app knows about are kept in the [master room sheet](https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA/edit?usp=sharing)
-(Berkeley sign-in required). To see how a room renders, or to build a new layout from one, use the
-[Seating Layout Preview](layout-preview.md).
+The rooms the app knows about are kept in the [standard room sheet](https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA/edit?usp=sharing)
+(Berkeley sign-in required). To see a room's seat map, or to build a new layout from one, use the
+[Seat Map Preview](layout-preview.md).
 
 ## Contents
 
@@ -18,7 +18,7 @@ The rooms the app knows about are kept in the [master room sheet](https://docs.g
 - [Step 6: Set student preferences](#step-6-set-student-preferences)
 - [Step 7: Assign seats](#step-7-assign-seats)
 - [Step 8: Email students](#step-8-email-students)
-- [Step 9: Show the seating chart](#step-9-show-the-seating-chart)
+- [Step 9: Show the seat map](#step-9-show-the-seat-map)
 - [Importing students from a file or sheet](#importing-students-from-a-file-or-sheet)
 - [Import options](#import-options)
 - [Room sheet format](#room-sheet-format)
@@ -27,7 +27,7 @@ The rooms the app knows about are kept in the [master room sheet](https://docs.g
 
 ## Step 1: Sign in
 
-Click **Login** and sign in with bCourses (Canvas), which uses your CalNet ID. Your Canvas enrollments
+Click **Log in** and sign in with bCourses, which uses your CalNet ID. Your bCourses enrollments
 decide which courses you can manage: you are staff in the app for any course where you are a teacher or
 TA in bCourses.
 
@@ -45,13 +45,13 @@ course's start month and its name.
 ![Offerings page showing "Staff Course Offerings", "Student Course Offerings" and "Other Course Offerings"](https://github.com/berkeley-cdss/seating/assets/82516689/3175adeb-4ca2-4921-8319-fd04617013f5)
 
 If your course isn't under **Staff Course Offerings**, it hasn't been set up in the app yet. Click
-**Import courses from canvas**, check the course, and click **Import**. Only courses where you are staff
+**Import courses from bCourses**, check the course, and click **Import**. Only courses where you are staff
 in bCourses are listed. If one is missing, make sure its bCourses site exists and is active.
 
 !["Add New Course Offerings" page](https://github.com/berkeley-cdss/seating/assets/82516689/72bb4c7f-21d6-49a0-a04d-9dd5d5affe53)
 
 To remove an old course from the list, click its hide icon (the crossed-out eye). Its exams are kept,
-and importing it again from Canvas brings it back.
+and importing it again from bCourses brings it back.
 
 Click a course under **Staff Course Offerings** to manage its exams.
 
@@ -77,20 +77,20 @@ Click an exam to see its rooms: the actual rooms students sit in for it.
 
 Click **Add rooms**. There are four ways to add one:
 
-- **Import from Master Sheet**: pick from the rooms staff have mapped over the years. This is the usual
+- **Import from standard room sheet**: pick from the rooms staff have mapped over the years. This is the usual
   way.
-- **Import from Custom Sheet**: a tab of your own Google Sheet, in the [room sheet format](#room-sheet-format).
+- **Import from custom sheet**: a tab of your own Google Sheet, in the [room sheet format](#room-sheet-format).
   **Preview** shows the room before you create it. Share the sheet with the address shown on the import
   page, as a Viewer: the sheet can stay private.
-- **Import from CSV Upload**: the same format, as a file. To check a file first, open it in the
-  [Seating Layout Preview](layout-preview.md).
-- **Manual Entry**: a room of movable seats only (desks or chairs with no fixed position), described by
+- **Import from CSV upload**: the same format, as a file. To check a file first, open it in the
+  [Seat Map Preview](layout-preview.md).
+- **Manual entry**: a room of movable seats only (desks or chairs with no fixed position), described by
   how many seats of each kind it has.
 
-To import from the master sheet, open **Import from Master Sheet**, check each room you want, and
+To import from the standard room sheet, open **Import from standard room sheet**, check each room you want, and
 optionally enter the start time and length of the exam in those rooms. Then click **Import**.
 
-![Import from master sheet with 2060 VLSB checked and a start time and duration entered](https://github.com/berkeley-cdss/seating/assets/82516689/59becba7-eacf-4310-8cd7-3ef5b71fb6dd)
+![Import from standard room sheet with 2060 VLSB checked and a start time and duration entered](https://github.com/berkeley-cdss/seating/assets/82516689/59becba7-eacf-4310-8cd7-3ef5b71fb6dd)
 
 The room is now listed for the exam.
 
@@ -98,7 +98,7 @@ The room is now listed for the exam.
 
 Use the pencil to change a room's name, time or movable seats, and the **×** to delete it. To use the
 same room for more than one session, add it again with a different start time. The **Rooms** menu at
-the top of the page links to each room's seating chart.
+the top of the page links to each room's seat map.
 
 ## Step 5: Import students
 
@@ -110,7 +110,7 @@ Each exam has its own rooms and students, even within one course. Not every stud
 (after late drops, for example), and different exams usually use different rooms.
 
 Click the **Add/Update Students** icon (the person with a plus). The simplest way to start is
-**Import Canvas roster**, which takes the course's students from bCourses: their names, emails and ids.
+**Import bCourses roster**, at the top of the page, which takes the course's students from bCourses: their names, emails and IDs.
 Leave the options as they are for a first import; they matter when you import again and the new data
 differs from what the app has (see [Import options](#import-options)).
 
@@ -134,7 +134,7 @@ attributes the student *avoids*. Attributes are the columns of the room sheet, s
 or `front`, and a room's alternate-seating layouts (such as `AlternateSeating1`) work the same way.
 
 The app's student list is the one record of these preferences: imports and edits all update it. A
-student is identified by their Canvas (bCourses) ID, so importing the same student again updates them
+student is identified by their bCourses ID, so importing the same student again updates them
 rather than adding them twice.
 
 **To edit several students at once**, click the **Edit All Students** icon (the pencil at the top).
@@ -147,7 +147,7 @@ Enter their emails, one per line or separated by commas, or check **Edit All**. 
 
 ![Update profile for multiple students page](https://github.com/berkeley-cdss/seating/assets/82516689/19ba060f-0894-41ce-a1a9-a165949ab478)
 
-Click **Make Edits**. These **replace** the students' preferences rather than adding to them, and a
+Click **Make edits**. These **replace** the students' preferences rather than adding to them, and a
 student whose preferences change loses their seat, so assign seats again afterwards.
 
 **To edit one student**, click the pencil on their row. The page is the same, for that student only, and
@@ -178,7 +178,7 @@ seat in the exam's rooms is right-handed, there is nowhere to put them.
 
 To fix it, do one of these, then click **Assign** again:
 
-- Add a room that has the seats you need. Open a room's seating chart to see which attributes its seats
+- Add a room that has the seats you need. Open a room's seat map to see which attributes its seats
   have.
 - Change the students' preferences, if the preference isn't needed or was entered by mistake.
 - Make a separate arrangement for those students, and seat them by hand (below).
@@ -210,12 +210,12 @@ wrong part way, sending again only emails the students who didn't get one.
 
 To email one student, for example after changing their seat, click the envelope on their row.
 
-## Step 9: Show the seating chart
+## Step 9: Show the seat map
 
-Open a room from the **Rooms** menu to see its seating chart. You can project it during the exam.
+Open a room from the **Rooms** menu to see its seat map. You can project it during the exam.
 **Proctor view** shows the room from the front, as proctors see it, and **Student view** from the seats.
 
-![Seating chart of Evans 10 with assigned seats](https://github.com/berkeley-cdss/seating/assets/82516689/b7626eeb-adde-4ea2-8395-25a448fc2bb0)
+![Seat map of Evans 10 with assigned seats](https://github.com/berkeley-cdss/seating/assets/82516689/b7626eeb-adde-4ea2-8395-25a448fc2bb0)
 
 Each seat also has its own page, which highlights it in the room. This is the link students get in their
 email (`{{URL}}`). The **public seat url** column of the [export](#exporting-students) has every
@@ -236,8 +236,8 @@ Then click **Import**.
 
 The first row names the columns, in any order and in any case:
 
-- **Required:** `canvas id`, `email` and `name`. The Canvas ID is the student's bCourses user ID, so the
-  column may also be called `bcourses id`. The Canvas roster import and the [export](#exporting-students)
+- **Required:** `bcourses id`, `email` and `name`. The bCourses ID is the student's bCourses user ID. The
+  column may also be called `canvas id`, as older exports call it. The bCourses roster import and the [export](#exporting-students)
   fill it in for you.
 - **Optional:** `student id`.
 - **Preferences:** one column per attribute, such as `lefty`. `true` means the student wants it,
@@ -250,7 +250,7 @@ reserved, so they can't be used as preference names.
 
 For example:
 
-| canvas id | email | name | student id | lefty | front | room:23 |
+| bcourses id | email | name | student id | lefty | front | room:23 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1234567 | oski@berkeley.edu | Oski Bear | 3030000001 | true | | |
 | 1234568 | ada@berkeley.edu | Ada Lovelace | 3030000002 | | false | |
@@ -262,16 +262,16 @@ Oski wants a left-handed seat, Ada avoids the front, and Alan must sit in the ex
 ## Import options
 
 When you import students who are already in the exam, the options decide what happens to their data.
-Students are matched by Canvas ID.
+Students are matched by bCourses ID.
 
 | Option | Choices |
 | --- | --- |
 | **Unseat students whose seat no longer fits their updated preferences** | Checked (the default), a student whose new preferences rule out their seat loses it. Unchecked, they keep it. |
-| **Seats listed in the import** | Use the seat only if it fits the student's preferences (the default), always use it, or ignore it. Not used by the Canvas roster import, which has no seats. |
-| **Name, email and student id of students already in this exam** | Merge: take the import's values, but keep the old value where the import is blank (the default). Replace: take the import's values, blanks included. Keep: don't change them. |
-| **Preferences of students already in this exam** | The same three choices as above. Merge is the default, because the Canvas roster has no preferences, so replacing would clear them all. |
+| **Seats listed in the import** | Use the seat only if it fits the student's preferences (the default), always use it, or ignore it. Not used by the bCourses roster import, which has no seats. |
+| **Name, email and student ID of students already in this exam** | Merge: take the import's values, but keep the old value where the import is blank (the default). Replace: take the import's values, blanks included. Keep: don't change them. |
+| **Preferences of students already in this exam** | The same three choices as above. Merge is the default, because the bCourses roster has no preferences, so replacing would clear them all. |
 | **Students in the import but not yet in this exam** | Add them (the default), or skip them. |
-| **Students in this exam but not in the import** | Keep them (the default), or remove them and their seats. With the Canvas roster, removing drops students who have left the course in bCourses, along with anyone added another way who isn't in the roster. |
+| **Students in this exam but not in the import** | Keep them (the default), or remove them and their seats. With the bCourses roster, removing drops students who have left the course in bCourses, along with anyone added another way who isn't in the roster. |
 
 ## Room sheet format
 
@@ -298,15 +298,15 @@ Row A is drawn left to right, and row B on the next line, shifted half a seat to
 left-handed aisle seat. A1, A3 and B2 make up the `AlternateSeating1` layout. The last row adds four
 movable left-handed seats.
 
-These rows describe *fixed* seats, which have a name and a place in the chart. A room can also have
+These rows describe *fixed* seats, which have a name and a place in the seat map. A room can also have
 *movable* seats (loose chairs), which have neither but can still be assigned. For those, leave `row` and
 `seat` blank, put the number of such seats in a `count` column, and mark their attributes.
 
-The [Seating Layout Preview](layout-preview.md) explains which columns are attributes and which are
-layouts, and shows how a sheet renders before you import it.
+The [Seat Map Preview](layout-preview.md) explains which columns are attributes and which are
+layouts, and shows a sheet's seat map before you import it.
 
 If you map a new room, consider adding it to the
-[master room sheet](https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA)
+[standard room sheet](https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA)
 so other courses can use it.
 
 ## Exporting students
@@ -317,7 +317,7 @@ preferences and seats.
 
 The file has these columns, then one per preference:
 
-`name`, `email`, `student id`, `canvas id`, `session name`, `seat name`, `emailed`, `room id`,
+`name`, `email`, `student id`, `bcourses id`, `session name`, `seat name`, `emailed`, `room id`,
 `seat id`, `public seat url`
 
 `session name`, `seat name` and `public seat url` are there for you to read.

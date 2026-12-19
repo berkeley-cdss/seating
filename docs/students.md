@@ -4,7 +4,7 @@ This guide shows students how to find their exam seat.
 
 ## Step 1: Sign in
 
-Click **Login** and sign in with bCourses (Canvas), which uses your CalNet ID.
+Click **Log in** and sign in with bCourses, which uses your CalNet ID.
 
 ## Step 2: Choose your course
 
@@ -18,11 +18,11 @@ again; if it still isn't there, ask your course staff.
 
 ## Step 3: See your seat
 
-Click an exam to see your seat. The room's seating chart opens with your seat highlighted.
+Click an exam to see your seat. The room's seat map opens with your seat highlighted.
 
 ![Exam list containing "Midterm 1"](https://github.com/berkeley-cdss/seating/assets/82516689/383cef9d-82ac-490f-a70c-554df881ea02)
 
-![Lewis 100 seating chart with the student's seat highlighted in red](https://github.com/berkeley-cdss/seating/assets/82516689/3d79f45f-6785-4a67-9e36-72d1d6660a5a)
+![Lewis 100 seat map with the student's seat highlighted in red](https://github.com/berkeley-cdss/seating/assets/82516689/3d79f45f-6785-4a67-9e36-72d1d6660a5a)
 
 Instead of a seat, you may see a message that:
 

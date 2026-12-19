@@ -8,7 +8,7 @@
 {% set scale = 30 %}
 
 {#
-  A single seat, drawn the same way the room charts draw seats. Everything the
+  A single seat, drawn the same way the room pages draw seats. Everything the
   client-side editor needs (attributes, coordinates, whether it is broken)
   travels with the button as data attributes.
 #}
@@ -48,33 +48,45 @@
 {% block body %}
 <div class="layout-preview" id="layout-preview">
   <div>
-    <h2 class="h4">Seating Layout Preview</h2>
+    <h2 class="h4">Seat Map Preview</h2>
     <p>
-      Load the same room spreadsheet the import flow accepts to see how it renders, highlight
-      the seats belonging to a layout or attribute, then build a new layout and export it as a
-      CSV you can import as a room. Nothing on this page is saved to an exam.
+      See a room spreadsheet's seat map: where each seat sits in the room. Highlight the seats in a
+      layout (a named set of seats, such as alternate seating) or with an attribute, and make a new
+      layout to export as a CSV you can import as a room.
+      Nothing on this page is saved to an exam.
     </p>
+    <ol class="layout-steps">
+      <li>Load a room: upload its file or paste its rows below, then click <strong>Preview room</strong>.</li>
+      <li>To make a new layout, click <strong>Create new layout</strong> above the seat map, pick its seats, and click <strong>Export CSV</strong>.</li>
+    </ol>
   </div>
 
   <div>
     <form action="{{ url_for('views.preview_layout') }}" method="post" enctype="multipart/form-data">
       {{ form.hidden_tag() }}
+      <p class="layout-example">
+        No room file at hand?
+        <button type="button" class="btn btn-outline-primary btn-sm" id="layout-load-sample">Preview an example room</button>
+        <span class="form-text">Rows A and B of Soda 306. They stay in the pasted rows box, to edit and preview again.</span>
+      </p>
+      {# after a preview of pasted rows (the example's included), show them again, ready to edit #}
+      {% set pasted = form.text.data and not form.file.data %}
       <ul class="nav nav-tabs" role="tablist">
         <li class="nav-item" role="presentation">
-          <button class="nav-link active" id="preview-upload-tab" data-bs-toggle="tab" data-bs-target="#preview-upload-panel" type="button" role="tab" aria-controls="preview-upload-panel" aria-selected="true">From File Upload</button>
+          <button class="nav-link{{ '' if pasted else ' active' }}" id="preview-upload-tab" data-bs-toggle="tab" data-bs-target="#preview-upload-panel" type="button" role="tab" aria-controls="preview-upload-panel" aria-selected="{{ 'false' if pasted else 'true' }}">From file upload</button>
         </li>
         <li class="nav-item" role="presentation">
-          <button class="nav-link" id="preview-paste-tab" data-bs-toggle="tab" data-bs-target="#preview-paste-panel" type="button" role="tab" aria-controls="preview-paste-panel" aria-selected="false">From Pasted Rows</button>
+          <button class="nav-link{{ ' active' if pasted }}" id="preview-paste-tab" data-bs-toggle="tab" data-bs-target="#preview-paste-panel" type="button" role="tab" aria-controls="preview-paste-panel" aria-selected="{{ 'true' if pasted else 'false' }}">From pasted rows</button>
         </li>
       </ul>
 
       <div class="tab-content pt-3">
-        <div class="tab-pane show active" id="preview-upload-panel" role="tabpanel" aria-labelledby="preview-upload-tab" tabindex="0">
-          <label class="form-label" for="upload_csv_file">Export one room tab of the master sheet as CSV or TSV, then upload it here.</label>
+        <div class="tab-pane{{ '' if pasted else ' show active' }}" id="preview-upload-panel" role="tabpanel" aria-labelledby="preview-upload-tab" tabindex="0">
+          <label class="form-label" for="upload_csv_file">Export one room tab of the standard room sheet as CSV or TSV, then upload it here.</label>
           {{ form.file(class="form-control", type="file", accept=".csv,.tsv,.txt", id="upload_csv_file") }}
         </div>
 
-        <div class="tab-pane" id="preview-paste-panel" role="tabpanel" aria-labelledby="preview-paste-tab" tabindex="0">
+        <div class="tab-pane{{ ' show active' if pasted }}" id="preview-paste-panel" role="tabpanel" aria-labelledby="preview-paste-tab" tabindex="0">
           <label class="form-label" for="layout-csv-text">Copy the header row and seat rows out of the sheet and paste them here</label>
           {{ form.text(class="form-control layout-preview__textarea", rows=8, id="layout-csv-text") }}
         </div>
@@ -82,7 +94,6 @@
 
       <div class="form-buttons">
         {{ form.submit(class="btn btn-primary") }}
-        <button type="button" class="btn btn-outline-primary" id="layout-load-sample">Load example</button>
       </div>
     </form>
 
@@ -110,7 +121,7 @@
         <code>AlternateSeating1</code>, <code>2/3 Seating</code> or <code>2050VLSB</code>.
       </p>
       <p>
-        The example below is rows A and B of <em>Soda 306</em>, taken from the master room sheet.
+        The example below is rows A and B of <em>Soda 306</em>, taken from the standard room sheet.
       </p>
       <pre id="layout-sample-csv">Row,Seat,X,Y,Reserved,Lefty,Righty,Aisle,Front,Back,Table,AlternateSeating,Broken
 A,1,1,,,,TRUE,TRUE,TRUE,,,TRUE,
@@ -152,7 +163,7 @@ B,9,,,,TRUE,,TRUE,TRUE,,,TRUE,</pre>
       </div>
       <div class="form-buttons">
         <button type="button" class="btn btn-primary"
-                id="layout-mode-toggle" aria-pressed="false">New layout</button>
+                id="layout-mode-toggle" aria-pressed="false">Create new layout</button>
       </div>
     </div>
 
@@ -166,9 +177,9 @@ B,9,,,,TRUE,,TRUE,TRUE,,,TRUE,</pre>
           <button type="button" class="btn btn-primary"
                   id="layout-export">Export CSV</button>
           <button type="button" class="btn btn-outline-primary" id="layout-select-all">Select all</button>
-          <button type="button" class="btn btn-outline-primary" id="layout-select-none">Clear</button>
-          <button type="button" class="btn btn-outline-primary" id="layout-invert">Invert</button>
-          <button type="button" class="btn btn-outline-primary" id="layout-drop-broken">Deselect broken</button>
+          <button type="button" class="btn btn-outline-primary" id="layout-select-none">Deselect all</button>
+          <button type="button" class="btn btn-outline-primary" id="layout-invert">Invert selection</button>
+          <button type="button" class="btn btn-outline-primary" id="layout-drop-broken">Deselect broken seats</button>
         </div>
       </div>
       <p class="layout-hint">

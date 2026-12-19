@@ -68,7 +68,7 @@ def rendered_templates(app):
 
 @pytest.fixture(autouse=True)
 def master_sheet(monkeypatch):
-    # the master sheet page lists the sheet's tabs from Google Sheets
+    # the standard room sheet page lists the sheet's tabs from Google Sheets
     monkeypatch.setattr(views, 'get_spreadsheet_tabs', lambda sheet_url: ['Soda 999'])
 
 
