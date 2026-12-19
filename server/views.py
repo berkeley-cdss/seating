@@ -25,7 +25,7 @@ from server.services.core.assign import assign_single_student, assign_students
 from server.typings.exception import DataValidationError, GcpError, NotEnoughSeatError, SeatAssignmentError
 from server.typings.enum import EmailTemplate
 from server.utils.date import to_ISO8601
-from server.utils.misc import set_to_str, str_set_to_set
+from server.utils.misc import emails_to_set, set_to_str, str_set_to_set
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -844,7 +844,7 @@ def delete_students(exam):
     deleted, did_not_exist = set(), set()
     if form.validate_on_submit():
         if not form.use_all_emails.data:
-            emails = [x for x in str_set_to_set(form.emails.data) if x]
+            emails = list(emails_to_set(form.emails.data))
             students = Student.query.filter(
                 Student.email.in_(emails) & (Student.exam_id == exam.id)).all()
         else:
@@ -971,7 +971,7 @@ def edit_students(exam):  # noqa: C901
                 f"Room Want: {new_room_wants_set}\nRoom Avoid: {new_room_avoids_set}", 'error')
             return render_template('edit_students.html', exam=exam, form=form, student=None)
         if not form.use_all_emails.data:
-            emails = [x for x in str_set_to_set(form.emails.data) if x]
+            emails = list(emails_to_set(form.emails.data))
             students_query = Student.query.filter(
                 Student.email.in_(emails) & (Student.exam_id == exam.id))
         else:
