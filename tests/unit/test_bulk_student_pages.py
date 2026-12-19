@@ -86,3 +86,21 @@ def test_editing_keeps_the_seat_of_who_is_unchanged(seeded_db, login_as):
     assert response.status_code == 302
     db.session.expire_all()
     assert _jimmy().assignment is not None
+
+
+def test_deleting_takes_one_email_per_line(seeded_db, login_as):
+    sharon, lavender = 'sharon@berkeley.edu', 'angelaz8@berkeley.edu'
+    response = _submit(login_as(1), DELETE_URL, {'emails': f'{sharon}\r\n{lavender}\r\n'})
+    assert response.status_code == 200
+    db.session.expire_all()
+    assert Student.query.filter(Student.exam_id == 1, Student.email.in_([sharon, lavender])).count() == 0
+    assert Student.query.filter_by(exam_id=1).count() == 1
+
+
+def test_editing_takes_one_email_per_line(seeded_db, login_as):
+    client = login_as(1)
+    response = _submit(client, EDIT_URL, {'emails': 'sharon@berkeley.edu\r\nANGELAZ8@berkeley.edu',
+                                          'wants': 'aisle', 'avoids': ''})
+    page = client.get(response.headers['Location']).get_data(as_text=True)
+    assert 'Updated 2 students: angelaz8@berkeley.edu, sharon@berkeley.edu' in page
+    assert 'No student has these emails' not in page
