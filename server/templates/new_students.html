@@ -9,6 +9,10 @@
   <p>Import the course's roster from bCourses, or import students from a file, pasted rows or a Google Sheet. Both use the options further down.</p>
   <form id="import-students" action="{{ url_for('views.import_students', exam=exam) }}" method="post" enctype="multipart/form-data">
     {{ form.hidden_tag() }}
+    {# Enter in a text field presses the form's first submit button: make that Import, not the bCourses
+       roster button below, which would import the roster in place of the sheet just typed in #}
+    <input id="import-default" class="visually-hidden" type="submit" name="{{ form.submit.name }}" value="Import"
+           tabindex="-1" aria-hidden="true">
     <h3 class="h5">From bCourses</h3>
     <p class="form-text">Takes the course's students from bCourses: names, emails and IDs, but no seats or preferences, so replacing preferences clears them.</p>
     <div class="form-buttons">
