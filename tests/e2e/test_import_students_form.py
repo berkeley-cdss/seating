@@ -37,3 +37,21 @@ def test_import_form_takes_exactly_one_source(get_authed_driver, seeded_db):
     assert 'Import done. 1 new students' in driver.find_element(By.TAG_NAME, 'body').text
     db.session.commit()  # end the test's transaction to see the server's writes
     assert Student.query.filter_by(exam_id=1, canvas_id='777777').count() == 1
+
+
+def test_enter_in_a_text_field_imports_rather_than_taking_the_bcourses_roster(get_authed_driver, seeded_db):
+    driver = get_authed_driver("123456")
+    driver.get(IMPORT_URL)
+
+    # Enter with no source is the Import button's check, not the roster's
+    driver.find_element(By.ID, 'import_sheet_range').send_keys('Sheet1\n')
+    assert driver.find_element(By.ID, 'import-source-error').text == \
+        'Choose a file, paste rows or link a Google Sheet.'
+    assert driver.find_element(By.ID, 'roster-error').text == ''
+    assert driver.current_url == IMPORT_URL
+
+    # and with a source, Enter imports it
+    driver.execute_script("document.getElementById('import_text').value = arguments[0]", ROWS)
+    driver.find_element(By.ID, 'import_sheet_range').send_keys('\n')
+    WebDriverWait(driver, 10).until(lambda d: d.current_url.endswith('/students/'))
+    assert 'Import done. 1 new students' in driver.find_element(By.TAG_NAME, 'body').text
