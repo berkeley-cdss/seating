@@ -76,7 +76,7 @@ staff should ask to change the keys in place for bCourses and test bCourses.
 
 ### Google Sheets: importing rooms and students
 
-The app reads Google Sheets to import rooms (from the master room sheet or a staff member's own sheet)
+The app reads Google Sheets to import rooms (from the standard room sheet or a staff member's own sheet)
 and students. A sheet stays private: staff share it with the app's service account as a **Viewer**, and
 `GCP_SA_EMAIL` shows that address on the import pages.
 

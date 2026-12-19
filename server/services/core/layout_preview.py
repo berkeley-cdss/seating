@@ -34,7 +34,7 @@ GROUP_ORDER = [LAYOUT_GROUP] + ATTRIBUTE_GROUPS
 
 # The canonical seat attributes: (label, group, badge, description).
 # Keys are the lowercased spreadsheet column names. Anything not in here is
-# treated as a layout, so keep this list in sync with the master room sheet.
+# treated as a layout, so keep this list in sync with the standard room sheet.
 SEAT_ATTRIBUTES = {
     'lefty': ('Lefty', HANDEDNESS_GROUP, 'L', 'Has a left-handed desk or writing surface.'),
     'righty': ('Righty', HANDEDNESS_GROUP, '', 'Has a right-handed desk or writing surface.'),
@@ -151,7 +151,7 @@ def seat_badge(attributes):
     """
     The letter drawn on a seat: "L" for a seat that only works left-handed.
 
-    Righty is the default desk in every room of the master sheet - a couple of
+    Righty is the default desk in every room of the standard room sheet - a couple of
     hundred "R"s is noise, not information - so only the exceptions are
     labelled. A desk tagged both ways constrains nobody, and a broken seat
     already carries a slash, so neither gets a letter.

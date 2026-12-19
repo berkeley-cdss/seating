@@ -22,7 +22,7 @@ The app is behind Canvas (bCourses) authentication, so only Berkeley affiliates 
 - Automates seat assignment and room allocation, reducing the workload on staff and minimizing human errors.
 - Ensures fair seating arrangements for all students taking the exam, while taking into account student seating and room preferences (e.g. lefty chair, small room, DSP accommodation etc).
 - Securely stores sensitive student and exam data, abiding by FERPA and other privacy laws, allowing only authorized staff to access the data.
-- Allows exam seating email notification and seating chart projection during the exam.
+- Allows exam seating email notification and seat map projection during the exam.
 - Allows staff to easily identify cheaters during exams by seating location.
 
 ## Get Started!

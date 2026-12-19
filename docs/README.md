@@ -10,8 +10,8 @@ with it in the app.
 - [For Course Staff](course-staff.md): set up an exam, from adding rooms and students to assigning seats
   and emailing students.
 - [For Students](students.md): find your seat.
-- [Seating Layout Preview](layout-preview.md): see how a room sheet renders, and build a new seating
-  layout.
+- [Room Preview](layout-preview.md): see a room sheet's seat map, and build a new layout (a set of
+  seats, such as alternate seating).
 
 ## For Developers
 

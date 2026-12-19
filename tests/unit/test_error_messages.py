@@ -87,7 +87,7 @@ def test_layout_preview_of_a_file_that_is_not_utf8(staff):
         'file': (io.BytesIO('row,seat\nA,1\n'.encode('utf-16')), 'room.csv'), 'submit': 'y',
     }, content_type='multipart/form-data')
     assert response.status_code == 200
-    assert escape("Couldn't preview the layout: Save the file as CSV with UTF-8 encoding") in response.text
+    assert escape("Couldn't preview the seat map: Save the file as CSV with UTF-8 encoding") in response.text
 
 
 def test_room_file_that_is_not_utf8(staff):
@@ -112,7 +112,7 @@ def test_canvas_roster_import_keeps_messages_written_for_users(staff, monkeypatc
     monkeypatch.setattr(server.views, 'get_students_from_canvas', missing_emails)
     staff.post(f'{EXAM_URL}/students/import/from_canvas_roster/', data={'submit': 'y'})
     assert _flashes(staff) == [
-        ('error', 'Couldn\'t import students from the Canvas roster: Missing "email" column')]
+        ('error', 'Couldn\'t import students from the bCourses roster: Missing "email" column')]
 
 
 EDIT_ROOM = {'display_name': 'Soda 999', 'movable_seats-0-attributes': '', 'movable_seats-0-count': '0', 'submit': 'y'}
@@ -444,13 +444,13 @@ def test_master_sheet_rooms_report_each_failure(staff, monkeypatch):
 def test_canvas_roster_import_error_hides_the_exception(staff, monkeypatch):
     monkeypatch.setattr(server.views, 'get_students_from_canvas', _db_error)
     staff.post(f'{EXAM_URL}/students/import/from_canvas_roster/', data={'submit': 'y'})
-    _assert_unexpected_error_flashed(staff, "Couldn't import students from the Canvas roster")
+    _assert_unexpected_error_flashed(staff, "Couldn't import students from the bCourses roster")
 
 
 def test_layout_preview_error_hides_the_exception(staff, monkeypatch):
     monkeypatch.setattr(server.views, 'get_layout_preview_from_text', _db_error)
     response = staff.post('/layouts/preview/', data={'text': 'row,seat\nA,1\n'})
-    assert re.search(r"Couldn(&#39;|')t preview the layout due to an unexpected error \(ref [0-9a-f]{8}\)\.",
+    assert re.search(r"Couldn(&#39;|')t preview the seat map due to an unexpected error \(ref [0-9a-f]{8}\)\.",
                      response.text)
     assert 'oski' not in response.text
 
@@ -488,7 +488,7 @@ def test_hiding_reports_success_without_the_database(staff, monkeypatch):
     monkeypatch.setattr(db.session, 'commit', commit)
     staff.post('/offerings/1234567/hide/')
     assert _flashes(staff) == [('success', 'Hid Introduction to Software Engineering (Fall 2023). Its exams are kept;'
-                                           ' import it again from Canvas to show it again.')]
+                                           ' import it again from bCourses to show it again.')]
 
 
 @pytest.mark.app_config(MASTER_ROOM_SHEET_URL=MASTER_SHEET_URL)

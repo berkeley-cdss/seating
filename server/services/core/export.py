@@ -9,7 +9,7 @@ def export_exam_student_info(exam) -> str:
     Export exam student info to a CSV file.
     """
     # a fixed order, so columns stay put from one export to the next
-    standard_headers = ['name', 'email', 'student id', 'canvas id', 'session name',
+    standard_headers = ['name', 'email', 'student id', 'bcourses id', 'session name',
                         'seat name', 'emailed', 'room id', 'seat id', 'public seat url']
     preference_headers = set()
     rows = []
@@ -19,7 +19,7 @@ def export_exam_student_info(exam) -> str:
             'name': student.name,
             'email': student.email,
             'student id': student.sid,
-            'canvas id': student.canvas_id,
+            'bcourses id': student.canvas_id,
             'session name': student.assignment.seat.room.name_and_start_at_time_display() if student.assignment else None,
             'seat name': student.assignment.seat.display_name if student.assignment else None,
             'room id': student.assignment.seat.room.id if student.assignment else None,

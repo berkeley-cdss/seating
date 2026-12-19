@@ -22,7 +22,7 @@ VARIABLES = {
     'SEAT': "The student's seat",
     'START_TIME': 'When the exam starts in that room',
     'DURATION': 'How long the exam is',
-    'URL': "A link to the student's seat on the seating chart",
+    'URL': "A link to the student's seat on the seat map",
 }
 
 PLACEHOLDER = re.compile(r'\{\{\s*(\w+)\s*\}\}')

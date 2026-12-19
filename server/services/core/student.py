@@ -70,9 +70,9 @@ class InvalidRow:
         self.reason = reason
         self.who = ', '.join(part for part in [
             name, email,
-            f'canvas id {canvas_id}' if canvas_id else None,
-            f'student id {sid}' if sid else None,
-        ] if part) or 'no name, email or ids'
+            f'bCourses ID {canvas_id}' if canvas_id else None,
+            f'student ID {sid}' if sid else None,
+        ] if part) or 'no name, email or IDs'
 
     def __str__(self):
         return f'Row {self.number} ({self.who}): {self.reason}'
@@ -123,15 +123,15 @@ class StudentMatcher:
             return student, None
         by_sid = self.by_sid.get(sid) if sid else None
         by_email = self.by_email.get(email.lower()) if email else None
-        student, matched_on = (by_sid, 'student id') if by_sid else (by_email, 'email')
+        student, matched_on = (by_sid, 'student ID') if by_sid else (by_email, 'email')
         if student and canvas_id:
             # we cannot tell which canvas id is right, and creating another student would duplicate them
-            return None, (f'its {matched_on} belongs to {student.name} (canvas id {student.canvas_id}), '
-                          f'who has a different canvas id')
+            return None, (f'its {matched_on} belongs to {student.name} (bCourses ID {student.canvas_id}), '
+                          f'who has a different bCourses ID')
         if not student and not canvas_id:
             if sid or email:
-                return None, 'no canvas id, and no student has its student id or email'
-            return None, 'no canvas id, student id or email'
+                return None, 'no bCourses ID, and no student has its student ID or email'
+            return None, 'no bCourses ID, student ID or email'
         return student, None
 
     def first_listing(self, student):
@@ -151,9 +151,9 @@ def canvas_id_problem(canvas_id: str) -> str | None:
     if re.fullmatch(r'[0-9]+', canvas_id):
         return None
     if re.fullmatch(r'[0-9]+(\.[0-9]+)?[eE][+-]?[0-9]+', canvas_id):
-        return (f'canvas id {canvas_id} is in scientific notation, which a spreadsheet uses for long numbers '
+        return (f'bCourses ID {canvas_id} is in scientific notation, which a spreadsheet uses for long numbers '
                 f'and which loses their last digits: format the column as text and export again')
-    return f'canvas id {canvas_id} is not a number'
+    return f'bCourses ID {canvas_id} is not a number'
 
 
 def is_normal_attr(attr: str):
@@ -194,7 +194,7 @@ def prepare_students(exam, headers, rows, *, config: StudentImportConfig = Stude
     elif 'name' not in headers:
         raise DataValidationError('Missing "name" column')
     elif 'bcourses id' not in headers and 'canvas id' not in headers:
-        raise DataValidationError('Missing "canvas id" column')
+        raise DataValidationError('Missing "bcourses id" column')
 
     new_students = []
     updated_students = []

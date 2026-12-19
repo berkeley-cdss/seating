@@ -237,27 +237,27 @@ def test_invalid_rows_say_who_and_why(exam):
                                     'someone@berkeley.edu,Someone,888888,3031000001\n'
                                     'nobody@berkeley.edu,Nobody,,3039999999\n'
                                     ',,,\n') == [
-        'Row 3 (Jimmy Xu, jimmy@berkeley.edu, canvas id 999999): '
-        'its email belongs to Jimmy Xu (canvas id 234567), who has a different canvas id',
-        'Row 4 (Someone, someone@berkeley.edu, canvas id 888888, student id 3031000001): '
-        'its student id belongs to Jimmy Xu (canvas id 234567), who has a different canvas id',
-        'Row 5 (Nobody, nobody@berkeley.edu, student id 3039999999): '
-        'no canvas id, and no student has its student id or email',
-        'Row 6 (no name, email or ids): no canvas id, student id or email',
+        'Row 3 (Jimmy Xu, jimmy@berkeley.edu, bCourses ID 999999): '
+        'its email belongs to Jimmy Xu (bCourses ID 234567), who has a different bCourses ID',
+        'Row 4 (Someone, someone@berkeley.edu, bCourses ID 888888, student ID 3031000001): '
+        'its student ID belongs to Jimmy Xu (bCourses ID 234567), who has a different bCourses ID',
+        'Row 5 (Nobody, nobody@berkeley.edu, student ID 3039999999): '
+        'no bCourses ID, and no student has its student ID or email',
+        'Row 6 (no name, email or IDs): no bCourses ID, student ID or email',
     ]
 
 
 def test_invalid_row_without_name_or_email(exam):
     assert _problems(exam, HEADER + ',,777777,\nnew@berkeley.edu,,888888,\n') == [
-        'Row 2 (canvas id 777777): no name or email',
-        'Row 3 (new@berkeley.edu, canvas id 888888): no name',
+        'Row 2 (bCourses ID 777777): no name or email',
+        'Row 3 (new@berkeley.edu, bCourses ID 888888): no name',
     ]
 
 
 def test_invalid_row_for_ignored_new_student(exam):
     assert _problems(exam, HEADER + 'new@berkeley.edu,New Student,777777,\n',
                      new_student_import_strategy=NewRowImportStrategy.IGNORE) == [
-        'Row 2 (New Student, new@berkeley.edu, canvas id 777777): '
+        'Row 2 (New Student, new@berkeley.edu, bCourses ID 777777): '
         'new student, and the import is set to ignore new students',
     ]
 
@@ -272,7 +272,7 @@ def test_invalid_row_that_wants_and_avoids_the_same(exam):
                                'jimmy@berkeley.edu,Jimmy Xu,234567,false,false\n',
                          updated_preference_import_strategy=UpdatedRowImportStrategy.MERGE)
     assert problems == [
-        f'Row 2 (Jimmy Xu, jimmy@berkeley.edu, canvas id 234567): '
+        f'Row 2 (Jimmy Xu, jimmy@berkeley.edu, bCourses ID 234567): '
         f'both wants and avoids lefty, {room.name_and_start_at_time_display()}',
     ]
 
@@ -306,6 +306,6 @@ def test_upload_shows_why_rows_were_skipped(exam, login_as):
         'missing_student_import_strategy': 'ignore',
     }, content_type='multipart/form-data', follow_redirects=True)
     page = response.get_data(as_text=True)
-    assert 'Skipped 1 row:<br>- Row 2 (&lt;script&gt;alert(1)&lt;/script&gt;, jimmy@berkeley.edu, canvas id 999999): ' \
-        'its email belongs to Jimmy Xu (canvas id 234567), who has a different canvas id' in page
+    assert 'Skipped 1 row:<br>- Row 2 (&lt;script&gt;alert(1)&lt;/script&gt;, jimmy@berkeley.edu, bCourses ID 999999): ' \
+        'its email belongs to Jimmy Xu (bCourses ID 234567), who has a different bCourses ID' in page
     assert '<script>alert(1)</script>' not in page

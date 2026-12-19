@@ -1,14 +1,15 @@
-# Seating Layout Preview
+# Room Preview
 
-A scratchpad for room spreadsheets, at **/layouts/preview**, linked as *Layout Preview* in the
-header for any signed-in user. Load a room file, see how it renders, build a new layout and export
-it. Nothing on this page is saved to an exam.
+A scratchpad for room spreadsheets, at **/layouts/preview**, linked as *Room Preview* in the
+header for any signed-in user. Load a room file, see its seat map (where each seat sits), build a new
+layout (a named set of seats) and export it. Nothing on this page is saved to an exam.
 
 ## Loading a room
 
-Either upload one room tab of the master room sheet, or select the range in the sheet and paste it
-straight in — columns may be separated by commas or tabs. **Load example** fills the box with rows
-A–B of Soda 306.
+Either upload one room tab of the standard room sheet, or select the range in the sheet and paste it
+straight in — columns may be separated by commas or tabs — then click **Preview room**. No room file
+at hand? **Preview an example room**, at the top, previews rows A–B of Soda 306. Its rows stay in the paste box, so you
+can edit them and click **Preview room** again.
 
 The format is the one the room import already accepts: `row` and `seat` name the seat (`A` + `1` →
 `A1`), optional `x`/`y` move where it is drawn, a blank `row`/`seat` with a `count` describes movable
@@ -35,9 +36,9 @@ To add an attribute, add it to `SEAT_ATTRIBUTES` in
 [`server/services/core/layout_preview.py`](https://github.com/berkeley-cdss/seating/blob/main/server/services/core/layout_preview.py).
 Until then a column with that name is treated as a layout.
 
-## Reading the chart
+## Reading the seat map
 
-Pick a layout or attribute from **Highlight seats belonging to** and the chart shows which seats
+Pick a layout or attribute from **Highlight seats belonging to** and the seat map shows which seats
 are in it.
 
 ![Highlighting a layout](images/preview_highlight.png)
@@ -58,10 +59,10 @@ count.
 
 ## Building a layout
 
-**New layout** selects the whole room and shows the name field. From there:
+**Create new layout** selects the whole room and shows the name field. From there:
 
 - click a seat to add or remove it
-- **Select all**, **Clear**, **Invert**, **Deselect broken**
+- **Select all**, **Deselect all**, **Invert selection**, **Deselect broken seats**
 - right-click a seat to toggle its attributes — mark a chair broken, flag a seat as DSP
 
 ![Per-seat attribute menu](images/preview_menu.png)

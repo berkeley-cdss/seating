@@ -4,12 +4,12 @@ from selenium.webdriver.support.ui import WebDriverWait
 from server.models import db, Student
 
 IMPORT_URL = 'http://localhost:5000/offerings/1234567/exams/midterm1/students/import/'
-ROWS = 'canvas id\temail\tname\n777777\tnew@berkeley.edu\tNew Student\n'
+ROWS = 'bcourses id\temail\tname\n777777\tnew@berkeley.edu\tNew Student\n'
 
 
-def _submit(driver, button='import-submit'):
+def _submit(driver, button='import-submit', error='import-source-error'):
     driver.find_element(By.ID, button).click()
-    return driver.find_element(By.ID, 'import-source-error').text
+    return driver.find_element(By.ID, error).text
 
 
 def test_import_form_takes_exactly_one_source(get_authed_driver, seeded_db):
@@ -24,9 +24,10 @@ def test_import_form_takes_exactly_one_source(get_authed_driver, seeded_db):
     driver.find_element(By.ID, 'import_sheet_url').send_keys('https://docs.google.com/spreadsheets/d/abc/edit')
     assert _submit(driver) == 'Choose only one: a file, pasted rows or a Google Sheet link.'
     assert driver.current_url == IMPORT_URL
-    # the Canvas roster button imports none of them: likely a wrong click
-    assert _submit(driver, 'import-canvas-roster') == \
-        "Import Canvas roster doesn't use a file, pasted rows or a sheet link: clear them, or choose Import."
+    # the bCourses roster button imports none of them: likely a wrong click. It says so next to itself
+    assert _submit(driver, 'import-canvas-roster', 'roster-error') == \
+        "Importing the bCourses roster doesn't use a file, pasted rows or a sheet link: clear them, or choose Import."
+    assert driver.find_element(By.ID, 'import-source-error').text == ''
     assert driver.current_url == IMPORT_URL
 
     # pasted rows alone, tab separated as copied out of a spreadsheet, are imported

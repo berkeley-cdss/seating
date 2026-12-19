@@ -2,7 +2,7 @@
  * Seating layout preview.
  *
  * The page is built out of the same Material Design Lite pieces as the rest of
- * the app, and the seat chart reuses the `.seats` / `.seat-label` containers
+ * the app, and the seat map reuses the `.seats` / `.seat-label` containers
  * from style.css. Only the seats themselves depart from the app's palette, so
  * that a layout can be read at a glance, using the UC Berkeley colors
  * (https://brand.berkeley.edu/visual-identity/colors/):
@@ -91,7 +91,7 @@
   padding: 0 44px;
 }
 
-/* Same circle as the room charts, one size up so the L/R label fits. */
+/* Same circle as the room seat maps, one size up so the L/R label fits. */
 .layout-preview .layout-seat {
   position: absolute;
   width: 24px;
@@ -161,7 +161,7 @@
 }
 
 /* The handedness letter is a footnote on the seat, not its headline: small and
-   light so a full room chart still reads as a pattern of colors. */
+   light so a full room seat map still reads as a pattern of colors. */
 .layout-seat__badge {
   position: relative;
   z-index: 1;
