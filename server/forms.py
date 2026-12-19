@@ -216,9 +216,9 @@ class RemoveDeletedRoomPreferencesForm(FlaskForm):
 
 
 class AssignForm(FlaskForm):
-    submit = SubmitField('assign')
-    delete_all = SubmitField('delete all assignments')
-    reassign_all = SubmitField('reassign all assignments')
+    submit = SubmitField('Assign students without assignments')
+    delete_all = SubmitField('Delete all assignments')
+    reassign_all = SubmitField('Reassign all assignments')
 
 
 class AssignSingleForm(FlaskForm):
