@@ -1,6 +1,6 @@
-# Seat Map Preview
+# Room Preview
 
-A scratchpad for room spreadsheets, at **/layouts/preview**, linked as *Seat Map Preview* in the
+A scratchpad for room spreadsheets, at **/layouts/preview**, linked as *Room Preview* in the
 header for any signed-in user. Load a room file, see its seat map (where each seat sits), build a new
 layout (a named set of seats) and export it. Nothing on this page is saved to an exam.
 

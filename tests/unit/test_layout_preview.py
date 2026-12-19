@@ -333,7 +333,7 @@ class TestPreviewLayoutPage:
     def test_page_offers_an_upload_form(self, authed_client):
         response = authed_client.get('/layouts/preview/')
         assert response.status_code == 200
-        assert b'Seat Map Preview' in response.data
+        assert b'Room Preview' in response.data
         assert b'upload_csv_file' in response.data
         assert b'layout-csv-text' in response.data
 

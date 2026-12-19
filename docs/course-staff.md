@@ -6,7 +6,7 @@ detail.
 
 The rooms the app knows about are kept in the [standard room sheet](https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA/edit?usp=sharing)
 (Berkeley sign-in required). To see a room's seat map, or to build a new layout from one, use the
-[Seat Map Preview](layout-preview.md).
+[Room Preview](layout-preview.md).
 
 ## Contents
 
@@ -77,20 +77,20 @@ Click an exam to see its rooms: the actual rooms students sit in for it.
 
 Click **Add rooms**. There are four ways to add one:
 
-- **Import from standard room sheet**: pick from the rooms staff have mapped over the years. This is the usual
+- **Import from the standard room sheet**: pick from the rooms staff have mapped over the years. This is the usual
   way.
-- **Import from custom sheet**: a tab of your own Google Sheet, in the [room sheet format](#room-sheet-format).
+- **Import from a custom sheet**: a tab of your own Google Sheet, in the [room sheet format](#room-sheet-format).
   **Preview** shows the room before you create it. Share the sheet with the address shown on the import
   page, as a Viewer: the sheet can stay private.
 - **Import from CSV upload**: the same format, as a file. To check a file first, open it in the
-  [Seat Map Preview](layout-preview.md).
+  [Room Preview](layout-preview.md).
 - **Manual entry**: a room of movable seats only (desks or chairs with no fixed position), described by
   how many seats of each kind it has.
 
-To import from the standard room sheet, open **Import from standard room sheet**, check each room you want, and
+To import from the standard room sheet, open **Import from the standard room sheet**, check each room you want, and
 optionally enter the start time and length of the exam in those rooms. Then click **Import**.
 
-![Import from standard room sheet with 2060 VLSB checked and a start time and duration entered](https://github.com/berkeley-cdss/seating/assets/82516689/59becba7-eacf-4310-8cd7-3ef5b71fb6dd)
+![Import from the standard room sheet with 2060 VLSB checked and a start time and duration entered](https://github.com/berkeley-cdss/seating/assets/82516689/59becba7-eacf-4310-8cd7-3ef5b71fb6dd)
 
 The room is now listed for the exam.
 
@@ -302,7 +302,7 @@ These rows describe *fixed* seats, which have a name and a place in the seat map
 *movable* seats (loose chairs), which have neither but can still be assigned. For those, leave `row` and
 `seat` blank, put the number of such seats in a `count` column, and mark their attributes.
 
-The [Seat Map Preview](layout-preview.md) explains which columns are attributes and which are
+The [Room Preview](layout-preview.md) explains which columns are attributes and which are
 layouts, and shows a sheet's seat map before you import it.
 
 If you map a new room, consider adding it to the

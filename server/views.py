@@ -1453,7 +1453,7 @@ def preview_layout():
         for error in errors:
             flash("{}: {}".format(field, error), 'error')
     return render_template('preview_layout.html',
-                           title="Seat Map Preview",
+                           title="Room Preview",
                            form=form, preview=preview)
 # endregion
 

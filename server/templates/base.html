@@ -75,7 +75,7 @@
             {% endif %}
             <li class="nav-item"><a class="nav-link" href="{{ docs_url }}" target="_blank">Docs</a></li>
             {% if current_user.is_authenticated %}
-              <li class="nav-item"><a class="nav-link" href="{{ url_for('views.preview_layout') }}">Seat Map Preview</a></li>
+              <li class="nav-item"><a class="nav-link" href="{{ url_for('views.preview_layout') }}">Room Preview</a></li>
               <li class="nav-item dropdown">
                 <a id="auth-menu" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                   {{ current_user.name }}
