@@ -29,7 +29,7 @@ The app is behind Canvas (bCourses) authentication, so only Berkeley affiliates 
 
 The [documentation](docs/README.md) has guides for each audience:
 
-- Instructors and course staff: [For Course Staff](docs/course-staff.md).
-- Students: [For Students](docs/students.md).
+- [Instructors and course staff](docs/course-staff.md).
+- [Students](docs/students.md).
 - To preview a room spreadsheet or build a new seating layout: [Seating Layout Preview](docs/layout-preview.md).
-- Developers and maintainers: [For Developers](docs/developers.md), [Database Migrations](docs/migrations.md) and [Deploying](docs/deploying.md).
+- [Developers and maintainers](docs/developers.md), [Database Migrations](docs/migrations.md) and [Deploying](docs/deploying.md).
