@@ -11,7 +11,7 @@ Click **Log in** and sign in with bCourses, which uses your CalNet ID.
 **Offerings** lists, under **Student Course Offerings**, the courses you are enrolled in whose staff use
 the seating tool. Click one to see its exams.
 
-![Offerings page](https://github.com/berkeley-cdss/seating/assets/82516689/2506ad37-f20e-4014-bf82-736af42638a3)
+![Offerings page](images/student_offerings.png)
 
 If your course isn't listed, its staff may not have set up exams in the app yet. Log out and sign in
 again; if it still isn't there, ask your course staff.
@@ -20,9 +20,9 @@ again; if it still isn't there, ask your course staff.
 
 Click an exam to see your seat. The room's seat map opens with your seat highlighted.
 
-![Exam list containing "Midterm 1"](https://github.com/berkeley-cdss/seating/assets/82516689/383cef9d-82ac-490f-a70c-554df881ea02)
+![Exam list containing "Midterm 1"](images/student_exams.png)
 
-![Lewis 100 seat map with the student's seat highlighted in red](https://github.com/berkeley-cdss/seating/assets/82516689/3d79f45f-6785-4a67-9e36-72d1d6660a5a)
+![Evans 10 seat map with the student's seat highlighted in red](images/student_seat.png)
 
 Instead of a seat, you may see a message that:
 

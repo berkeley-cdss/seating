@@ -31,7 +31,7 @@ Click **Log in** and sign in with bCourses, which uses your CalNet ID. Your bCou
 decide which courses you can manage: you are staff in the app for any course where you are a teacher or
 TA in bCourses.
 
-![Seating tool welcome page](https://github.com/berkeley-cdss/seating/assets/82516689/e69f1a4b-7906-48de-99f1-bbce47346277)
+![Seating tool welcome page](images/staff_welcome.png)
 
 The app reads your courses when you sign in. If you were just added to a course in bCourses, log out
 and sign in again to see it.
@@ -42,13 +42,13 @@ and sign in again to see it.
 are staff in, courses you are a student in, and other courses that use the app. Each row shows the
 course's start month and its name.
 
-![Offerings page showing "Staff Course Offerings", "Student Course Offerings" and "Other Course Offerings"](https://github.com/berkeley-cdss/seating/assets/82516689/3175adeb-4ca2-4921-8319-fd04617013f5)
+![Offerings page showing "Staff Course Offerings", "Student Course Offerings" and "Other Course Offerings"](images/staff_offerings_staff.png)
 
 If your course isn't under **Staff Course Offerings**, it hasn't been set up in the app yet. Click
 **Import courses from bCourses**, check the course, and click **Import**. Only courses where you are staff
 in bCourses are listed. If one is missing, make sure its bCourses site exists and is active.
 
-!["Add New Course Offerings" page](https://github.com/berkeley-cdss/seating/assets/82516689/72bb4c7f-21d6-49a0-a04d-9dd5d5affe53)
+!["Add New Course Offerings" page](images/staff_offerings_new.png)
 
 To remove an old course from the list, click its hide icon (the crossed-out eye). Its exams are kept,
 and importing it again from bCourses brings it back.
@@ -59,7 +59,7 @@ Click a course under **Staff Course Offerings** to manage its exams.
 
 The course's page lists its exams. If other staff have already created some, click one to work on it.
 
-![Exams page with two exams](https://github.com/berkeley-cdss/seating/assets/82516689/6f4681ed-d064-4ff5-a4bf-722bce5f7b73)
+![Exams page with two exams](images/staff_exams.png)
 
 To create one, click **Add exam**, type the name students will see (such as "Midterm 1") in
 **Exam Display Name**, and click **Create**. The app makes the exam's address from that name
@@ -73,7 +73,7 @@ renames an exam, and the **×** deletes it along with its rooms, students and se
 
 Click an exam to see its rooms: the actual rooms students sit in for it.
 
-![Rooms page with "No room set up yet."](https://github.com/berkeley-cdss/seating/assets/82516689/b87c493e-b9df-4be2-8135-5836b1a08d89)
+![Rooms page with "No room set up yet."](images/staff_rooms_empty.png)
 
 Click **Add rooms**. There are four ways to add one:
 
@@ -90,11 +90,11 @@ Click **Add rooms**. There are four ways to add one:
 To import from the standard room sheet, open **Import from the standard room sheet**, check each room you want, and
 optionally enter the start time and length of the exam in those rooms. Then click **Import**.
 
-![Import from the standard room sheet with 2060 VLSB checked and a start time and duration entered](https://github.com/berkeley-cdss/seating/assets/82516689/59becba7-eacf-4310-8cd7-3ef5b71fb6dd)
+![Import from the standard room sheet with VLSB 2060 and Evans 10 checked and a start time and duration entered](images/staff_rooms_import_standard.png)
 
 The room is now listed for the exam.
 
-![Rooms page listing 2060 VLSB](https://github.com/berkeley-cdss/seating/assets/82516689/941240ad-70b3-473c-9027-212db021633a)
+![Rooms page listing VLSB 2060 and Evans 10](images/staff_rooms_listed.png)
 
 Use the pencil to change a room's name, time or movable seats, and the **×** to delete it. To use the
 same room for more than one session, add it again with a different start time. The **Rooms** menu at
@@ -104,7 +104,7 @@ the top of the page links to each room's seat map.
 
 Click **Students** at the top of the page. A new exam has none yet.
 
-![Students page with no students](https://github.com/berkeley-cdss/seating/assets/82516689/a394e18f-8b0f-4299-90d4-3e947d0621c0)
+![Students page with no students](images/staff_students_empty.png)
 
 Each exam has its own rooms and students, even within one course. Not every student takes every exam
 (after late drops, for example), and different exams usually use different rooms.
@@ -116,7 +116,7 @@ differs from what the app has (see [Import options](#import-options)).
 
 A large class can take 10 to 20 seconds. Keep the page open until it returns you to the students list.
 
-![Students page listing the imported students](https://github.com/berkeley-cdss/seating/assets/82516689/c5ed457a-2e7c-4ddf-a515-8372647788a0)
+![Students page listing the imported students](images/staff_students_listed.png)
 
 If some students can't be imported, for example because bCourses has no email for them, the app lists
 them. Check that list, and add anyone who still needs to take the exam.
@@ -145,7 +145,7 @@ Enter their emails, one per line or separated by commas, or check **Edit All**. 
 - **New Room Wants** and **New Room Avoids**: the rooms a student must or must not be seated in, for an
   exam held in more than one room. See [Room preferences](#room-preferences).
 
-![Update profile for multiple students page](https://github.com/berkeley-cdss/seating/assets/82516689/19ba060f-0894-41ce-a1a9-a165949ab478)
+![Update profile for multiple students page](images/staff_students_edit_all.png)
 
 Click **Make edits**. These **replace** the students' preferences rather than adding to them, and a
 student whose preferences change loses their seat, so assign seats again afterwards.
@@ -153,7 +153,7 @@ student whose preferences change loses their seat, so assign seats again afterwa
 **To edit one student**, click the pencil on their row. The page is the same, for that student only, and
 also lets you change their email.
 
-![Students page showing each student's wants and avoids](https://github.com/berkeley-cdss/seating/assets/82516689/a883242d-139a-4fdc-a0e5-ed2b0d4153d0)
+![Students page showing each student's wants and avoids](images/staff_students_prefs.png)
 
 To collect preferences from students, a Google Form with checkboxes works well. For a large class, put
 the answers in a sheet and [import it](#importing-students-from-a-file-or-sheet) rather than editing
@@ -215,7 +215,7 @@ To email one student, for example after changing their seat, click the envelope 
 Open a room from the **Rooms** menu to see its seat map. You can project it during the exam.
 **Proctor view** shows the room from the front, as proctors see it, and **Student view** from the seats.
 
-![Seat map of Evans 10 with assigned seats](https://github.com/berkeley-cdss/seating/assets/82516689/b7626eeb-adde-4ea2-8395-25a448fc2bb0)
+![Seat map of Evans 10 with assigned seats](images/staff_seat_map.png)
 
 Each seat also has its own page, which highlights it in the room. This is the link students get in their
 email (`{{URL}}`). The **public seat url** column of the [export](#exporting-students) has every
@@ -328,7 +328,7 @@ For an exam in more than one room or session, you can keep some students in a pa
 example, every student with DSP accommodations in the DSP room. Set the students' **New Room Wants** or
 **New Room Avoids** when [editing them](#step-6-set-student-preferences).
 
-![Update profile page with room preferences selected](https://github.com/berkeley-cdss/seating/assets/82516689/5066949b-9370-487b-8c64-89ce806091e9)
+![Update profile page with room preferences selected](images/staff_students_room_prefs.png)
 
 In an imported file, use a `room:<room id>` column instead. A room's ID is the number at the end of its
 address: the room at `.../exams/midterm_1/rooms/23/` has ID 23. To keep a student out of that room, add
