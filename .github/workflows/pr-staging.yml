@@ -76,6 +76,9 @@ jobs:
           # GCP_SA_CRED_TYPE=runtime: Google Sheets are read as the account the preview runs as
           # (seating-run, set by --service-account above), so no key is stored or passed.
           # PREVIEW_PR lets the app explain that a PR adding a migration can't run as a preview.
+          # PREVIEW_PR also makes the preview report to Sentry as "preview", not "staging".
+          # SENTRY_DSN comes from the repository's SENTRY_DSN variable; SENTRY_RELEASE is the
+          # PR's commit, so its errors can be told apart from one push to the next.
           # RUN_MIGRATIONS is never set here: previews share the staging database.
           # CLOUD_SQL_INSTANCE, DB_USER, DB_NAME: Cloud SQL IAM database auth as seating-run,
           # the account the preview runs as; no password. The overwrite strategies below, and
@@ -87,6 +90,8 @@ jobs:
             FLASK_APP=server.main
             FLASK_ENV=staging
             PREVIEW_PR=${{ github.event.number }}
+            SENTRY_DSN=${{ vars.SENTRY_DSN }}
+            SENTRY_RELEASE=${{ github.event.pull_request.head.sha }}
             SERVER_BASE_URL=https://preview-seating-pr-${{ github.event.number }}-137456085712.us-west1.run.app/
             DOCS_URL=https://github.com/berkeley-cdss/seating/blob/main/docs/README.md
             CANVAS_SERVER_URL=https://ucberkeley.test.instructure.com/

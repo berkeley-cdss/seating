@@ -239,8 +239,13 @@ jobs:
           #   account (seating-app), so no key is stored or passed.
           # - CLOUD_SQL_INSTANCE, DB_USER, DB_NAME: Cloud SQL IAM database auth as
           #   the service's own account; no password.
+          # - SENTRY_DSN comes from the repository's SENTRY_DSN variable; without
+          #   it, the app doesn't report to Sentry. SENTRY_RELEASE tags each error
+          #   with the release tag that was deployed.
           env_vars: |
             FLASK_ENV=production
+            SENTRY_DSN=${{ vars.SENTRY_DSN }}
+            SENTRY_RELEASE=${{ github.ref_name }}
             RUN_MIGRATIONS=${{ github.event_name == 'push' }}
             SERVER_BASE_URL=https://seating-272077945922.us-west1.run.app/
             DOCS_URL=https://github.com/berkeley-cdss/seating/blob/main/docs/README.md
