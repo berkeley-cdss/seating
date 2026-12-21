@@ -36,8 +36,8 @@ class App(Flask):
         return UrlRequestContext(self, environ)
 
 
-# Sentry is only enabled in staging and production. Development and testing
-# environments never report to Sentry.
+# Sentry is only enabled in staging and production, and only when SENTRY_DSN is set. Development
+# and testing environments never report to Sentry.
 SENTRY_ENABLED_ENVIRONMENTS = {
     AppEnvironment.STAGING.value,
     AppEnvironment.PRODUCTION.value,
@@ -110,7 +110,7 @@ def create_app(config=None):
         config = config()
     app.config.from_object(config)
 
-    if app.config['FLASK_ENV'] in SENTRY_ENABLED_ENVIRONMENTS:
+    if app.config['FLASK_ENV'] in SENTRY_ENABLED_ENVIRONMENTS and os.getenv('SENTRY_DSN'):
         init_sentry(app.config['FLASK_ENV'])
 
     from server.models import db
@@ -189,15 +189,17 @@ def init_sentry(environment):
     import sentry_sdk
 
     sentry_sdk.init(
-        dsn="https://bb1482ed49f0807ee6a49accafe927f9@o4506322522734592.ingest.sentry.io/4506322540953600",
-        # Tag every event with the app environment so staging and production
-        # issues can be told apart in Sentry.
-        environment=environment,
-        # Set traces_sample_rate to 1.0 to capture 100%
-        # of transactions for performance monitoring.
-        traces_sample_rate=1.0,
-        # Set profiles_sample_rate to 1.0 to profile 100%
-        # of sampled transactions.
-        # We recommend adjusting this value in production.
+        # The DSN names the Sentry project to report to; without one, create_app skips Sentry.
+        dsn=os.environ['SENTRY_DSN'],
+        # Staging and PR previews both run as staging, so previews report as "preview" to keep
+        # them apart from staging itself in Sentry.
+        environment='preview' if os.getenv('PREVIEW_PR') else environment,
+        # Production sets SENTRY_RELEASE to the release tag and previews to the PR's commit, so an
+        # error can be traced to the deploy that brought it. Otherwise Cloud Run's revision name
+        # (K_REVISION) still tells deploys apart.
+        release=os.getenv('SENTRY_RELEASE') or os.getenv('K_REVISION'),
+        # Every error is reported; only performance data is sampled. Tracing and profiling cost
+        # some latency and memory, so trace 1 request in 5 and profile each traced one.
+        traces_sample_rate=0.2,
         profiles_sample_rate=1.0,
     )

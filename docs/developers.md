@@ -129,8 +129,13 @@ come from the C1C API (`C1C_API_DOMAIN`, `C1C_API_USERNAME`, `C1C_API_PASSWORD`)
 
 ### Sentry (optional)
 
-Staging and production report errors to Sentry. The DSN is set in `init_sentry` in
-`server/application.py`; development and testing never report.
+Staging, PR previews and production report errors to Sentry when `SENTRY_DSN` is set;
+development and testing never report. Each error is tagged with an environment (`production`,
+`staging`, or `preview` for PR previews) and a release: the tag for production, the PR's commit for
+previews, and `SENTRY_RELEASE` or else the Cloud Run revision for staging. The production and preview
+workflows read the DSN from the repository's `SENTRY_DSN` Actions variable; staging, which Cloud
+Build deploys, needs `SENTRY_DSN` set on the `seating-staging` service. All errors are sent; 1
+request in 5 is traced for performance (`init_sentry` in `server/application.py`).
 
 ### Codecov (optional)
 
