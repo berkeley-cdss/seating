@@ -14,7 +14,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    # only delays these weekly version bumps; Dependabot security updates (a repo
-    # setting, off for now) would not be delayed
+    # only delays these weekly version bumps, not Dependabot security updates
     cooldown:
       default-days: 7
