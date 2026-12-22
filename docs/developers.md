@@ -72,7 +72,7 @@ staff should ask to change the keys in place for bCourses and test bCourses.
 | --- | --- |
 | Production and staging | bCourses |
 | PR previews | test bCourses, [ucberkeley.test.instructure.com](https://ucberkeley.test.instructure.com/) |
-| Local development | [ucberkeleysandbox.instructure.com](https://ucberkeleysandbox.instructure.com/): ask the maintainers on Slack for access. Keys can be created there directly. It must not hold real student data. |
+| Local development | [ucberkeleysandbox.instructure.com](https://ucberkeleysandbox.instructure.com/): ask the maintainers on Slack for access. You'll be an admin there, so you can create developer keys and make your own courses. The sandbox must not hold real student data. |
 
 Test bCourses is a separate copy of bCourses, which Instructure overwrites with bCourses' data once
 a month ([on the third Saturday](https://community.instructure.com/en/kb/articles/664262)). So a course,
