@@ -71,8 +71,15 @@ staff should ask to change the keys in place for bCourses and test bCourses.
 | Environment | Canvas |
 | --- | --- |
 | Production and staging | bCourses |
-| PR previews | test bCourses, which closely mirrors bCourses |
+| PR previews | test bCourses, [ucberkeley.test.instructure.com](https://ucberkeley.test.instructure.com/) |
 | Local development | [ucberkeleysandbox.instructure.com](https://ucberkeleysandbox.instructure.com/): ask the maintainers for access. Keys can be created there directly. It must not hold real student data. |
+
+Test bCourses is a separate copy of bCourses, which Instructure overwrites with bCourses' data once
+a month ([on the third Saturday](https://community.instructure.com/en/kb/articles/664262)). So a course,
+enrollment or role changed in bCourses since then doesn't show on a preview. To try something with
+one, change it in test bCourses, which doesn't affect bCourses and lasts until the next overwrite,
+then sign in to the preview again. Test bCourses has real student data, so treat it as you would
+bCourses.
 
 ### Google Sheets: importing rooms and students
 
