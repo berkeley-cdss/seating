@@ -94,10 +94,10 @@ gcloud certificate-manager certificates create seating-cert --domains=seating.be
 gcloud certificate-manager maps entries create seating-entry --map=cdss-web-apps-cert-map --hostname=seating.berkeley.edu --certificates=seating-cert --project=$P
 ```
 
-Campus DNS for `berkeley.edu` holds two records for it:
+Campus DNS for `berkeley.edu` holds two records for it, and both need to stay:
 
-- **`_acme-challenge.seating.berkeley.edu`**, a CNAME to `6a529e84-bdf8-40a0-b926-027978969615.2.authorize.certificatemanager.goog.`, which lets Google issue and renew `seating-cert`. `gcloud certificate-manager dns-authorizations describe seating-dns-auth --project=production-cdss-web-apps` shows it again.
-- **`seating.berkeley.edu`**, an A record to `136.68.214.200`.
+- **`seating.berkeley.edu`**, an A record to the load balancer's address.
+- **`_acme-challenge.seating.berkeley.edu`**, a CNAME that lets Google issue and renew `seating-cert`. Without it, the site keeps working until the certificate expires, then browsers show security warnings. To see the value it should have, run `gcloud certificate-manager dns-authorizations describe seating-dns-auth --project=production-cdss-web-apps`.
 
 `gcloud certificate-manager certificates describe seating-cert --project=production-cdss-web-apps` shows the certificate `ACTIVE` once both resolve; until then, HTTPS to the host fails.
 
