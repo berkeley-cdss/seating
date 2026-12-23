@@ -115,12 +115,15 @@ def deployed_engine_options():
     A request uses one connection at a time: schema_check's closes before the request's own session
     opens one, so there's no overflow. SQLite (a DATABASE_URL in tests) picks its own pool, which may
     not take a size.
+
+    hide_parameters leaves a failed statement's values out of its error, as errors are logged and sent
+    to Sentry, and the values can be Canvas access tokens or students' details.
     """
     getenv = ConfigBase.getenv
     instance = getenv('CLOUD_SQL_INSTANCE', optional=True)
     if not instance and deployed_database_uri().startswith('sqlite'):
-        return {}
-    options = {'pool_size': int(getenv('GUNICORN_THREADS', optional=True) or 8), 'max_overflow': 0}
+        return {'hide_parameters': True}
+    options = {'hide_parameters': True, 'pool_size': int(getenv('GUNICORN_THREADS', optional=True) or 8), 'max_overflow': 0}
     if instance:
         options['creator'] = _cloud_sql_creator(instance, getenv('DB_USER'), getenv('DB_NAME'))
     return options
