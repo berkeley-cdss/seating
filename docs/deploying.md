@@ -28,6 +28,8 @@ To roll back, run the workflow from an older tag ("Run workflow", then choose th
 
 A rollback runs the workflow as it was in the tag you choose, not as it is on `main`. Since that file sets the service's whole configuration, rolling back also restores that tag's scaling flags, environment variables and secrets, and an older tag may lack checks added since (such as the migration check above). Tags from before the workflow existed can't be run at all. After a rollback, compare the tag's workflow with `main`'s, and fix anything production still needs in a new release.
 
+**Don't roll back to v1.0.1 or earlier.** Those tags set `SERVER_BASE_URL` to the `run.app` URL, but don't reopen it: they have no `--ingress` flag, so the service keeps its current setting (see [Load Balancer](#load-balancer)). The site would look fine at `seating.berkeley.edu`, but every link in the emails it sends would return 404.
+
 Reject a deploy you won't approve before tagging again: a run waiting for approval holds up later ones.
 
 Production uses the `seating` database on `production-cdss-web-apps-1`, which oh and sections share. The service runs as `seating-app@production-cdss-web-apps.iam.gserviceaccount.com`, and connects to the database as that account with IAM auth (`CLOUD_SQL_INSTANCE`, `DB_USER`, `DB_NAME`), so no database password is stored. `seating-app` can create tables in the database's `public` schema, and owns the tables it creates through migrations. It reads Google Sheets as that account too, and gets its secrets (`seating-*`) from Secret Manager in `production-cdss-web-apps`. `0001_baseline` creates any tables that are missing, so the first deploy's `flask db upgrade` builds an empty database.
