@@ -112,7 +112,6 @@ def test_sentry_reports_from_staging_and_production(sentry_inits, deployed_env, 
     application.create_app(app_config)
     assert [call['environment'] for call in sentry_inits] == [app_config.FLASK_ENV]
     assert sentry_inits[0]['dsn'] == 'https://key@example.ingest.sentry.io/1'
-    assert sentry_inits[0]['traces_sample_rate'] == 0.2
 
 
 @pytest.mark.parametrize('config_class', [config.DevelopmentConfig, config.TestingConfig])

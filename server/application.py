@@ -36,13 +36,6 @@ class App(Flask):
         return UrlRequestContext(self, environ)
 
 
-# Sentry is only enabled in staging and production, and only when SENTRY_DSN is set. Development
-# and testing environments never report to Sentry.
-SENTRY_ENABLED_ENVIRONMENTS = {
-    AppEnvironment.STAGING.value,
-    AppEnvironment.PRODUCTION.value,
-}
-
 # Defense in depth should a script ever get injected again: pages load scripts, styles, fonts and
 # images only from this app, and fetch() only from this app, so an injected script cannot fetch()
 # or load an image to hand data to another site.
@@ -110,8 +103,8 @@ def create_app(config=None):
         config = config()
     app.config.from_object(config)
 
-    if app.config['FLASK_ENV'] in SENTRY_ENABLED_ENVIRONMENTS and os.getenv('SENTRY_DSN'):
-        init_sentry(app.config['FLASK_ENV'])
+    from server.sentry import init_sentry
+    init_sentry(app)
 
     from server.models import db
     db.init_app(app)
@@ -183,23 +176,3 @@ def configure_logging(app):
         handler.seating = True
         app.logger.addHandler(handler)
     app.logger.setLevel(logging.INFO)
-
-
-def init_sentry(environment):
-    import sentry_sdk
-
-    sentry_sdk.init(
-        # The DSN names the Sentry project to report to; without one, create_app skips Sentry.
-        dsn=os.environ['SENTRY_DSN'],
-        # Staging and PR previews both run as staging, so previews report as "preview" to keep
-        # them apart from staging itself in Sentry.
-        environment='preview' if os.getenv('PREVIEW_PR') else environment,
-        # Production sets SENTRY_RELEASE to the release tag and previews to the PR's commit, so an
-        # error can be traced to the deploy that brought it. Otherwise Cloud Run's revision name
-        # (K_REVISION) still tells deploys apart.
-        release=os.getenv('SENTRY_RELEASE') or os.getenv('K_REVISION'),
-        # Every error is reported; only performance data is sampled. Tracing and profiling cost
-        # some latency and memory, so trace 1 request in 5 and profile each traced one.
-        traces_sample_rate=0.2,
-        profiles_sample_rate=1.0,
-    )

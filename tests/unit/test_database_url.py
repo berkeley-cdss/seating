@@ -38,7 +38,8 @@ def test_deployments_log_in_to_cloud_sql_as_their_own_account(config_class, monk
     monkeypatch.delenv('GUNICORN_THREADS', raising=False)
     deployed = config_class()
     assert deployed.SQLALCHEMY_DATABASE_URI == 'postgresql+pg8000://'
-    assert deployed.SQLALCHEMY_ENGINE_OPTIONS == {'creator': 'creator', 'pool_size': 8, 'max_overflow': 0}
+    assert deployed.SQLALCHEMY_ENGINE_OPTIONS == {
+        'creator': 'creator', 'hide_parameters': True, 'pool_size': 8, 'max_overflow': 0}
     assert creators == [('project:region:instance', 'seating-app@project.iam', 'seating')]
 
 
@@ -58,13 +59,13 @@ def test_deployments_hold_at_most_one_connection_per_thread(config_class, monkey
     monkeypatch.delenv('CLOUD_SQL_INSTANCE', raising=False)
     monkeypatch.setenv('DATABASE_URL', 'postgres://user:pw@host:5432/seating')
     monkeypatch.delenv('GUNICORN_THREADS', raising=False)
-    assert config_class().SQLALCHEMY_ENGINE_OPTIONS == {'pool_size': 8, 'max_overflow': 0}
+    assert config_class().SQLALCHEMY_ENGINE_OPTIONS == {'hide_parameters': True, 'pool_size': 8, 'max_overflow': 0}
     monkeypatch.setenv('GUNICORN_THREADS', '4')
-    assert config_class().SQLALCHEMY_ENGINE_OPTIONS == {'pool_size': 4, 'max_overflow': 0}
+    assert config_class().SQLALCHEMY_ENGINE_OPTIONS == {'hide_parameters': True, 'pool_size': 4, 'max_overflow': 0}
 
 
 @pytest.mark.parametrize('config_class', DEPLOYED_CONFIGS)
 def test_sqlite_keeps_its_own_pool(config_class, monkeypatch):
     monkeypatch.delenv('CLOUD_SQL_INSTANCE', raising=False)
     monkeypatch.setenv('DATABASE_URL', 'sqlite://')
-    assert config_class().SQLALCHEMY_ENGINE_OPTIONS == {}
+    assert config_class().SQLALCHEMY_ENGINE_OPTIONS == {'hide_parameters': True}

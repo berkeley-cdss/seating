@@ -61,7 +61,8 @@ def construct_smtp_server(smtp: SMTPConfig):
         if smtp.use_auth:
             smtp_server.login(smtp.username, smtp.password)
     except Exception as e:
-        current_app.logger.error(f"Error occurred when connecting to SMTP server: {str(e)}\nConfig:\n{smtp}")
+        current_app.logger.error(
+            f"Error occurred when connecting to SMTP server: {str(e)}\nConfig:\n{smtp}", exc_info=True)
         return None
     return smtp_server
 
@@ -119,7 +120,7 @@ def send_emails(*, smtp: SMTPConfig, messages=list[EmailMessage],
             sleep(batch_delay)
     except Exception as e:
         err_msg = f"Error occurred when sending emails: {str(e)} (Batch number: {i})\n Config: \n{smtp}"
-        current_app.logger.error(err_msg)
+        current_app.logger.error(err_msg, exc_info=True)
         # everything that is not reached is considered failed
         already_categorized = set([msg for msg, _ in successful_emails + failed_emails])
         for msg in messages:
@@ -130,5 +131,5 @@ def send_emails(*, smtp: SMTPConfig, messages=list[EmailMessage],
             smtp_server.quit()
         except Exception as e:
             err_msg = f"Error occurred when closing SMTP server: {str(e)}\n Config: \n{smtp}"
-            current_app.logger.error(err_msg)
+            current_app.logger.error(err_msg, exc_info=True)
     return successful_emails, failed_emails
