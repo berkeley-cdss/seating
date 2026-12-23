@@ -23,8 +23,10 @@ class Reports(Transport):
     def __init__(self, options=None):
         super().__init__(options)
         self.sent = []
+        self.headers = []
 
     def capture_envelope(self, envelope):
+        self.headers.append(envelope.headers)
         self.sent += [(item.type, item.payload.json) for item in envelope.items
                       if item.type in ("event", "transaction")]
 
@@ -91,13 +93,29 @@ def test_a_traced_request_leaves_out_what_was_submitted(app, reports):
     assert "oski@berkeley.edu" not in json.dumps(trace)
 
 
-def test_a_logged_error_is_reported_without_its_values(app, reports):
+def test_a_logged_error_is_reported_by_where_it_was_logged(app, reports):
+    def send_email():
+        app.logger.error("Couldn't email " + "oski" + "@berkeley.edu", extra={"sid": SID})
+
     with app.test_request_context():
-        app.logger.error("Couldn't email %s", "oski" + "@berkeley.edu", extra={"sid": SID})
+        send_email()
     [error] = reports.of("event")
-    assert error["logentry"] == {"message": "Couldn't email %s"}
+    assert error["logentry"] == {"message": "Error logged by send_email in test_sentry.py"}
     assert "oski@berkeley.edu" not in json.dumps(error)
     assert SID not in json.dumps(error)
+
+
+def test_a_logged_exception_is_reported_without_the_log_message(app, reports):
+    # Flask-Session, for one, logs database errors with their text in the message.
+    with app.test_request_context():
+        try:
+            raise ValueError("TOKEN" + "123")
+        except ValueError as error:
+            app.logger.exception(f"Couldn't save ({error})")
+    [error] = reports.of("event")
+    assert error["exception"]["values"][0]["type"] == "ValueError"
+    assert "logentry" not in error
+    assert "TOKEN123" not in json.dumps(error)
 
 
 def test_requests_to_other_services_are_not_recorded(app, reports):
@@ -161,3 +179,20 @@ def test_one_request_at_a_time_waits_for_reports(app, monkeypatch):
     with sentry.sending:
         assert app.test_client().get("/crash?email=oski@berkeley.edu").status_code == 500
     assert flushes == []
+
+
+def test_the_database_is_released_before_waiting_for_reports(app, monkeypatch):
+    events = []
+    monkeypatch.setattr(sentry_sdk, "flush", lambda **options: events.append("wait"))
+    # As Flask-SQLAlchemy does, when the app calls init_app after init_sentry.
+    app.teardown_appcontext(lambda error: events.append("release"))
+    app.test_client().get("/crash?email=oski@berkeley.edu")
+    assert events == ["release", "wait"]
+
+
+def test_traces_say_how_many_requests_are_traced(app, reports, monkeypatch):
+    monkeypatch.setattr(sentry, "TRACE_RATE", 0.2)
+    monkeypatch.setattr(sentry.random, "random", lambda: 0.1)
+    app.test_client().get("/ok")
+    [headers] = reports.headers
+    assert headers["trace"]["sample_rate"] == "0.2"

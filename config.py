@@ -116,8 +116,8 @@ def deployed_engine_options():
     opens one, so there's no overflow. SQLite (a DATABASE_URL in tests) picks its own pool, which may
     not take a size.
 
-    hide_parameters leaves a failed statement's values out of its error, as errors are logged and sent
-    to Sentry, and the values can be Canvas access tokens or students' details.
+    hide_parameters leaves a failed statement's values, which can be Canvas access tokens or students'
+    details, out of the error SQLAlchemy logs. Postgres's own message can still quote a row or key.
     """
     getenv = ConfigBase.getenv
     instance = getenv('CLOUD_SQL_INSTANCE', optional=True)

@@ -7,11 +7,10 @@ Errors the app handles are reported too, if it logs them (logger.error or
 logger.exception).
 
 Reports must not hold access tokens, session IDs or students' details. An error's
-message can quote any of them, so reports have only what is listed here: an
-error's type and traceback, the log message as written in the code, and the
-request's method and address. The rest is in the logs, next to a line with the
-report's ID. Log errors with %s placeholders, not f-strings, whose
-values would be sent.
+message, or a log message, can quote any of them, so reports have only what is
+listed here: an error's type and traceback, or where an error without one was
+logged, and the request's method and address. The rest is in the logs, next to a
+line with the report's ID.
 """
 
 import logging
@@ -40,15 +39,24 @@ def clean_request(event, hint=None):
     return event
 
 
+def clean_trace(event, hint=None):
+    """clean_request, and the share of requests traced, for Sentry to scale its
+    totals by: it takes should_trace's yes or no for a rate of 100%."""
+    trace = event.get("contexts", {}).get("trace", {})
+    if "dynamic_sampling_context" in trace:
+        trace["dynamic_sampling_context"]["sample_rate"] = str(TRACE_RATE)
+    return clean_request(event)
+
+
 def clean_error(event, hint=None):
-    """An error's type and traceback, without its message. Called while the error
-    is being reported, during the request."""
+    """An error's type and traceback, without its message, or where it was logged
+    if it has none. Called while the error is being reported, during the request."""
     for exception in (event.get("exception") or {}).get("values") or []:
         exception["value"] = None
-    log = event.get("logentry")
-    if log:
-        # The text as it is in the code, before its values are filled in.
-        event["logentry"] = {"message": log.get("message")}
+    event.pop("logentry", None)
+    record = (hint or {}).get("log_record")
+    if record and not event.get("exception"):
+        event["logentry"] = {"message": f"Error logged by {record.funcName} in {record.filename}"}
     # Values passed to the logger.
     event.pop("extra", None)
     if flask.has_request_context():
@@ -114,11 +122,14 @@ def init_sentry(app: flask.Flask):
         include_local_variables=False,
         max_request_body_size="never",
         before_send=clean_error,
-        before_send_transaction=clean_request,
+        before_send_transaction=clean_trace,
         # What led up to an error: log lines, which can name people, and SQL.
         max_breadcrumbs=0,
         # Records the address of each request to another service,
         # which for a Cal 1 Card photo has the student's ID number.
         disabled_integrations=[StdlibIntegration],
     )
-    app.teardown_request(send_errors_before_answering)
+    # Teardown functions run last to first, so with this called before the
+    # database is set up, the wait comes after a failed request's transaction and
+    # locks are released.
+    app.teardown_appcontext(send_errors_before_answering)
