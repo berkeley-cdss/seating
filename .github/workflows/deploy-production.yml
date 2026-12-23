@@ -53,7 +53,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: ${{ steps.deploy.outputs.url }}
+      url: https://seating.berkeley.edu
     permissions:
       contents: read
       # Lets google-github-actions/auth exchange GitHub's OIDC token for GCP
@@ -211,6 +211,9 @@ jobs:
           # Cloud NAT (cdss-web-apps-nat) gives it a fixed IP that C1C allows.
           # Without all-traffic, requests to C1C would leave from Cloud Run's
           # shared IPs and be refused.
+          # Ingress (see docs/deploying.md, "Load Balancer"): the internet can reach the
+          # service only through the cdss-web-apps load balancer, which serves
+          # seating.berkeley.edu.
           # Removing a flag here doesn't reset it: set the new value (say
           # --min-instances=0) for one deploy instead.
           flags: >-
@@ -221,6 +224,7 @@ jobs:
             --network=cdss-web-apps-vpc
             --subnet=cloud-run-us-west1
             --vpc-egress=all-traffic
+            --ingress=internal-and-cloud-load-balancing
           # This file is the whole configuration: a variable or secret removed
           # here is removed from the service, not kept from an earlier deploy.
           env_vars_update_strategy: overwrite
@@ -247,7 +251,7 @@ jobs:
             SENTRY_DSN=${{ vars.SENTRY_DSN }}
             SENTRY_RELEASE=${{ github.ref_name }}
             RUN_MIGRATIONS=${{ github.event_name == 'push' }}
-            SERVER_BASE_URL=https://seating-272077945922.us-west1.run.app/
+            SERVER_BASE_URL=https://seating.berkeley.edu/
             DOCS_URL=https://github.com/berkeley-cdss/seating/blob/main/docs/README.md
             CANVAS_SERVER_URL=https://bcourses.berkeley.edu/
             C1C_API_DOMAIN=https://c1c-api.sait-west.berkeley.edu

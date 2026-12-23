@@ -32,6 +32,8 @@ To roll back, run the workflow from an older tag ("Run workflow", then choose th
 
 A rollback runs the workflow as it was in the tag you choose, not as it is on `main`. Since that file sets the service's whole configuration, rolling back also restores that tag's scaling flags, environment variables and secrets, and an older tag may lack checks added since (such as the migration check above). Tags from before the workflow existed can't be run at all. After a rollback, compare the tag's workflow with `main`'s, and fix anything production still needs in a new release.
 
+**Don't roll back to v1.0.1 or earlier.** Those tags set `SERVER_BASE_URL` to the `run.app` URL, but don't reopen it: they have no `--ingress` flag, so the service keeps its current setting (see [Load Balancer](#load-balancer)). The site would look fine at `seating.berkeley.edu`, but every link in the emails it sends would return 404.
+
 Reject a deploy you won't approve before tagging again: a run waiting for approval holds up later ones.
 
 Production uses the `seating` database on `production-cdss-web-apps-1`, which oh and sections share. The service runs as `seating-app@production-cdss-web-apps.iam.gserviceaccount.com`, and connects to the database as that account with IAM auth (`CLOUD_SQL_INSTANCE`, `DB_USER`, `DB_NAME`), so no database password is stored. `seating-app` can create tables in the database's `public` schema, and owns the tables it creates through migrations. It reads Google Sheets as that account too, and gets its secrets (`seating-*`) from Secret Manager in `production-cdss-web-apps`. `0001_baseline` creates any tables that are missing, so the first deploy's `flask db upgrade` builds an empty database.
@@ -74,6 +76,32 @@ The workflow can't grant itself access, so these were done once, by hand. Produc
    ```
    gcloud run services add-iam-policy-binding seating --region=us-west1 --project=production-cdss-web-apps --member=allUsers --role=roles/run.invoker
    ```
+
+## Load Balancer
+
+Production is reached at `seating.berkeley.edu` through the `cdss-web-apps` external Application Load Balancer in `production-cdss-web-apps`, shared with oh (`oh.berkeley.edu`) and sections (`sections.berkeley.edu`). Its URL map sends each host to its service's serverless network endpoint group (`seating-neg` here). The workflow's `--ingress=internal-and-cloud-load-balancing` lets the internet reach the service only through the load balancer, so the `run.app` URL returns 404 from outside. It also admits internal traffic: a workload in the project, such as a service on `cdss-web-apps-vpc`, can still call the `run.app` URL directly.
+
+The load balancer itself was made by hand, once, for all three apps: the address `cdss-web-apps-ip`, the URL map `cdss-web-apps-url-map` (any other host is redirected to `sections.berkeley.edu`), the proxies `cdss-web-apps-https-proxy` and `cdss-web-apps-http-proxy` (whose URL map `cdss-web-apps-http-redirect` sends every request to HTTPS), their forwarding rules, and the certificate map `cdss-web-apps-cert-map`. These commands make this app's part:
+
+```
+P=production-cdss-web-apps
+gcloud compute network-endpoint-groups create seating-neg --region=us-west1 --network-endpoint-type=serverless --cloud-run-service=seating --project=$P
+gcloud compute backend-services create seating-backend --global --load-balancing-scheme=EXTERNAL_MANAGED --protocol=HTTP --project=$P
+gcloud compute backend-services add-backend seating-backend --global --network-endpoint-group=seating-neg --network-endpoint-group-region=us-west1 --project=$P
+gcloud compute url-maps add-path-matcher cdss-web-apps-url-map --path-matcher-name=seating --default-service=seating-backend --new-hosts=seating.berkeley.edu --global --project=$P
+gcloud certificate-manager dns-authorizations create seating-dns-auth --domain=seating.berkeley.edu --project=$P
+gcloud certificate-manager certificates create seating-cert --domains=seating.berkeley.edu --dns-authorizations=seating-dns-auth --project=$P
+gcloud certificate-manager maps entries create seating-entry --map=cdss-web-apps-cert-map --hostname=seating.berkeley.edu --certificates=seating-cert --project=$P
+```
+
+Campus DNS for `berkeley.edu` holds two records for `seating.berkeley.edu`, and both need to stay:
+
+- **`seating.berkeley.edu`**, an A record to the load balancer's address (`cdss-web-apps-ip`).
+- **`_acme-challenge.seating.berkeley.edu`**, a CNAME that lets Google issue and renew the certificate, `seating-cert`. Without it, the site keeps working until the certificate expires, then browsers show security warnings. To see the value it should have, run `gcloud certificate-manager dns-authorizations describe seating-dns-auth --project=production-cdss-web-apps`.
+
+`gcloud certificate-manager certificates describe seating-cert --project=production-cdss-web-apps` shows the certificate `ACTIVE` once both resolve; until then, HTTPS to the host fails.
+
+Links in emails use the workflow's `SERVER_BASE_URL`, `https://seating.berkeley.edu/`. The load balancer sends `X-Forwarded-Proto`, which `ProxyFix` trusts, just as Cloud Run's own does. Nothing in seating uses the client's address, so the `X-Forwarded-For` entry the load balancer adds changes nothing, and seating has no `TRUSTED_PROXY_HOPS` setting as oh and sections do.
 
 ## Production Scaling
 
