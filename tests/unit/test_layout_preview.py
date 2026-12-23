@@ -18,9 +18,9 @@ from server.services.core.layout_preview import (
 from server.services.core.room import prepare_seat
 from server.services.csv import parse_csv_str, sniff_delimiter
 
-# The column vocabulary of the master room sheet, whose tabs are exported as
+# The column vocabulary of the standard room sheet, whose tabs are exported as
 # CSV to get here. Rows are two seats of a row, a walkway gap and movable seats.
-MASTER_SHEET_CSV = (
+STANDARD_SHEET_CSV = (
     "Row,Seat,X,Y,Reserved,Lefty,Righty,Aisle,Front,Back,Table,"
     "AlternateSeating1,AlternateSeating2,2/3 Seating,WalkingRow,Broken,Count\n"
 ) + """A,1,1,,,,TRUE,TRUE,TRUE,,,TRUE,,TRUE,,,
@@ -114,7 +114,7 @@ class TestSeatMarkings:
         assert seat_badge({'lefty', 'alt1', 'aisle'}) == 'L'
 
     def test_righty_seats_are_not_labelled(self):
-        # Righty is the default desk in every room of the master sheet, so a
+        # Righty is the default desk in every room of the standard room sheet, so a
         # letter on all of them is noise rather than information.
         assert seat_badge({'righty'}) == ''
         assert seat_badge({'righty', 'aisle'}) == ''
@@ -258,14 +258,14 @@ class TestDelimiters:
         assert sniff_delimiter('\ufeffRow\tSeat\nA\t1\n') == '\t'
 
     def test_pasted_rows_give_the_same_layout_as_the_csv(self):
-        as_csv = preview_from_csv(MASTER_SHEET_CSV)
-        as_tsv = preview_from_csv(MASTER_SHEET_CSV.replace(',', '\t'))
+        as_csv = preview_from_csv(STANDARD_SHEET_CSV)
+        as_tsv = preview_from_csv(STANDARD_SHEET_CSV.replace(',', '\t'))
         assert as_tsv['counts'] == as_csv['counts']
         assert [s['label'] for s in as_tsv['seats']] == [s['label'] for s in as_csv['seats']]
 
     def test_a_pasted_google_sheets_range_is_understood(self):
         # Tab separated, TRUE/FALSE in every cell, blank x/y - exactly what a
-        # copied range out of the master room sheet looks like.
+        # copied range out of the standard room sheet looks like.
         pasted = (
             "Row\tSeat\tX\tY\tReserved\tLefty\tRighty\tAisle\tFront\tBack\tTable\t"
             "AlternateSeating1\t2/3 Seating\tWalkingRow\tBroken\t150Wheeler\n"
@@ -285,11 +285,11 @@ class TestDelimiters:
         assert layouts == ['150Wheeler', '2/3 Seating', 'AlternateSeating1']
 
 
-class TestMasterSheetLayout:
-    """The columns a room tab of the master room sheet actually uses."""
+class TestStandardSheetLayout:
+    """The columns a room tab of the standard room sheet actually uses."""
 
     def setup_method(self):
-        self.preview = preview_from_csv(MASTER_SHEET_CSV)
+        self.preview = preview_from_csv(STANDARD_SHEET_CSV)
 
     def test_every_seat_is_read(self):
         assert self.preview['counts'] == {'total': 8, 'fixed': 4, 'movable': 4, 'broken': 1}
@@ -327,18 +327,28 @@ def authed_client(seeded_db, login_as):
 @pytest.mark.app_config(WTF_CSRF_ENABLED=False)
 class TestPreviewLayoutPage:
     def test_page_requires_login(self, client):
-        response = client.get('/layouts/preview/')
+        response = client.get('/room_preview/')
         assert response.status_code == 302
 
-    def test_page_offers_an_upload_form(self, authed_client):
+    def test_old_address_redirects_here(self, authed_client):
         response = authed_client.get('/layouts/preview/')
+        assert response.status_code == 308
+        assert response.headers['Location'].endswith('/room_preview/')
+
+    def test_old_address_still_previews_a_posted_room(self, authed_client):
+        response = authed_client.post('/layouts/preview/', data={'text': SAMPLE_CSV}, follow_redirects=True)
         assert response.status_code == 200
-        assert b'Seating Layout Preview' in response.data
+        assert response.data.count(b'class="layout-seat"') == 7
+
+    def test_page_offers_an_upload_form(self, authed_client):
+        response = authed_client.get('/room_preview/')
+        assert response.status_code == 200
+        assert b'Room Preview' in response.data
         assert b'upload_csv_file' in response.data
         assert b'layout-csv-text' in response.data
 
     def test_pasted_csv_renders_every_seat(self, authed_client):
-        response = authed_client.post('/layouts/preview/', data={'text': SAMPLE_CSV})
+        response = authed_client.post('/room_preview/', data={'text': SAMPLE_CSV})
         assert response.status_code == 200
         assert response.data.count(b'class="layout-seat"') == 7
         assert b'alt1 (3)' in response.data  # a layout keeps its own heading
@@ -346,7 +356,7 @@ class TestPreviewLayoutPage:
     def test_uploaded_csv_renders_every_seat(self, authed_client):
         import io
         data = {'file': (io.BytesIO(SAMPLE_CSV.encode()), 'room.csv')}
-        response = authed_client.post('/layouts/preview/', data=data,
+        response = authed_client.post('/room_preview/', data=data,
                                       content_type='multipart/form-data')
         assert response.status_code == 200
         assert response.data.count(b'class="layout-seat"') == 7
@@ -354,7 +364,7 @@ class TestPreviewLayoutPage:
     def test_uploaded_tsv_renders_every_seat(self, authed_client):
         import io
         data = {'file': (io.BytesIO(SAMPLE_CSV.replace(',', '\t').encode()), 'room.tsv')}
-        response = authed_client.post('/layouts/preview/', data=data,
+        response = authed_client.post('/room_preview/', data=data,
                                       content_type='multipart/form-data')
         assert response.status_code == 200
         assert response.data.count(b'class="layout-seat"') == 7
@@ -362,27 +372,27 @@ class TestPreviewLayoutPage:
     def test_an_upload_with_a_byte_order_mark_is_read(self, authed_client):
         import io
         data = {'file': (io.BytesIO(SAMPLE_CSV.encode('utf-8-sig')), 'room.csv')}
-        response = authed_client.post('/layouts/preview/', data=data,
+        response = authed_client.post('/room_preview/', data=data,
                                       content_type='multipart/form-data')
         assert response.status_code == 200
         assert response.data.count(b'class="layout-seat"') == 7
 
     def test_pasted_rows_render_every_seat(self, authed_client):
-        response = authed_client.post('/layouts/preview/',
+        response = authed_client.post('/room_preview/',
                                       data={'text': SAMPLE_CSV.replace(',', '\t')})
         assert response.status_code == 200
         assert response.data.count(b'class="layout-seat"') == 7
 
     def test_empty_submission_is_rejected(self, authed_client):
-        response = authed_client.post('/layouts/preview/', data={'text': '  '})
+        response = authed_client.post('/room_preview/', data={'text': '  '})
         assert response.status_code == 200
         assert b'Upload a file, or paste the rows from a spreadsheet.' in response.data
         assert b'class="layout-seat"' not in response.data
 
     def test_csv_without_required_columns_is_reported(self, authed_client):
-        response = authed_client.post('/layouts/preview/', data={'text': 'name\nA1\n'})
+        response = authed_client.post('/room_preview/', data={'text': 'name\nA1\n'})
         assert response.status_code == 200
-        assert b'preview the layout: Missing compulsory columns' in response.data
+        assert b'preview the seat map: Missing compulsory columns' in response.data
         assert b'class="layout-seat"' not in response.data
 
 

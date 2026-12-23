@@ -63,7 +63,7 @@ PAGES = [
     Page('edit student', 'views.edit_student', f'{EXAM}/students/1/edit', STAFF),
     Page('assign student', 'views.assign_student', f'{EXAM}/students/1/assign/', STAFF),
     Page('email student', 'views.email_single_student', f'{EXAM}/students/1/email/', STAFF),
-    Page('preview layout', 'views.preview_layout', '/layouts/preview/', STAFF),
+    Page('preview layout', 'views.preview_layout', '/room_preview/', STAFF),
 ]
 
 # GET endpoints that are not audited, and why
@@ -79,9 +79,10 @@ SKIPPED_ENDPOINTS = {
     'auth.login': 'redirects to the login page',
     'auth.authorized': 'redirects after login',
     'dev_login.mock_authorize': 'redirects during login',
+    'views.old_preview_layout': 'redirects to Room Preview, its new address',
     'views.add_offerings': 'redirects when every Canvas course is already added, as in the seed data',
-    'views.import_room': 'reads the master room sheet from Google Sheets',
-    'views.import_room_from_master_sheet': 'reads the master room sheet from Google Sheets',
+    'views.import_room': 'reads the standard room sheet from Google Sheets',
+    'views.import_room_from_standard_sheet': 'reads the standard room sheet from Google Sheets',
 }
 
 

@@ -25,7 +25,7 @@ from server.services.core.assign import assign_single_student, assign_students
 from server.typings.exception import DataValidationError, GcpError, NotEnoughSeatError, SeatAssignmentError
 from server.typings.enum import EmailTemplate
 from server.utils.date import to_ISO8601
-from server.utils.misc import set_to_str, str_set_to_set
+from server.utils.misc import emails_to_set, set_to_str, str_set_to_set
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -82,7 +82,7 @@ def _flash_skipped_courses(skipped):
     """Says which of the user's Canvas courses were left out, for missing a name, code or start date."""
     if skipped:
         names = [getattr(course, 'name', None) or f"course {getattr(course, 'id', '?')}" for course in skipped]
-        flash(f"Skipped {len(skipped)} Canvas {'course' if len(skipped) == 1 else 'courses'} without a name, "
+        flash(f"Skipped {len(skipped)} bCourses {'course' if len(skipped) == 1 else 'courses'} without a name, "
               f"code or start date: {_some_of(names)}", 'warning')
 
 
@@ -274,7 +274,7 @@ def hide_offering(offering):
     name = offering.name
     offering.is_hidden = True
     if _commit_or_flash(f"hide {name}"):
-        flash(f"Hid {name}. Its exams are kept; import it again from Canvas to show it again.", 'success')
+        flash(f"Hid {name}. Its exams are kept; import it again from bCourses to show it again.", 'success')
     return redirect(url_for('views.offerings'))
 
 
@@ -468,24 +468,24 @@ def _save_new_room(room, say_so=True):
     return saved
 
 
-def _master_sheet_tabs():
+def _standard_sheet_tabs():
     """
-    The master room sheet's tabs, one per room, and None; or no tabs, and why they can't be listed.
+    The standard room sheet's tabs, one per room, and None; or no tabs, and why they can't be listed.
     The page's other ways to import a room don't need the sheet, so it still works without it.
     """
-    url = current_app.config.get('MASTER_ROOM_SHEET_URL')
+    url = current_app.config.get('STANDARD_ROOM_SHEET_URL')
     if not url:
-        return [], "No master room sheet is set up for Seating, so import the room another way."
+        return [], "No standard room sheet is set up for Seating, so import the room another way."
     try:
         return get_spreadsheet_tabs(url), None
     except GcpError as e:
         # written for users: the sheet isn't shared with Seating, or Google refused
-        current_app.logger.warning("Couldn't list the master room sheet's tabs: %s", e)
-        return [], f"Couldn't read the master room sheet ({e}), so import the room another way."
+        current_app.logger.warning("Couldn't list the standard room sheet's tabs: %s", e)
+        return [], f"Couldn't read the standard room sheet ({e}), so import the room another way."
     except Exception:
         ref = secrets.token_hex(4)
-        current_app.logger.exception("Couldn't list the master room sheet's tabs (ref %s)", ref)
-        return [], (f"Couldn't read the master room sheet due to an unexpected error (ref {ref}), "
+        current_app.logger.exception("Couldn't list the standard room sheet's tabs (ref %s)", ref)
+        return [], (f"Couldn't read the standard room sheet due to an unexpected error (ref {ref}), "
                     "so import the room another way.")
 
 
@@ -495,14 +495,14 @@ def import_room(exam):
     Path: /offerings/<canvas_id>/exams/<exam_name>/rooms/import
     """
     new_form = RoomForm()
-    tabs, master_sheet_problem = _master_sheet_tabs()
+    tabs, standard_sheet_problem = _standard_sheet_tabs()
     choose_form = ChooseRoomForm(room_list=tabs)
     upload_form = UploadRoomForm()
     return render_template('new_room.html',
                            exam=exam, new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'),
-                           master_sheet_problem=master_sheet_problem)
+                           standard_sheet_url=current_app.config.get('STANDARD_ROOM_SHEET_URL'),
+                           standard_sheet_problem=standard_sheet_problem)
 
 
 @bp.route('/<exam:exam>/rooms/import/from_custom_sheet/', methods=['GET', 'POST'])
@@ -529,30 +529,30 @@ def import_room_from_custom_sheet(exam):
                            new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
                            room=room,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'))
+                           standard_sheet_url=current_app.config.get('STANDARD_ROOM_SHEET_URL'))
 
 
-@bp.route('/<exam:exam>/rooms/import/from_master_sheet/', methods=['GET', 'POST'])
-def import_room_from_master_sheet(exam):
+@bp.route('/<exam:exam>/rooms/import/from_standard_sheet/', methods=['GET', 'POST'])
+def import_room_from_standard_sheet(exam):
     """
     Path: /offerings/<canvas_id>/exams/<exam_name>/rooms/import/choose
     """
     # a failed save rolls back, which expires the exam
     exam_url = url_for('views.exam', exam=exam)
     new_form = RoomForm()
-    tabs, master_sheet_problem = _master_sheet_tabs()
+    tabs, standard_sheet_problem = _standard_sheet_tabs()
     choose_form = ChooseRoomForm(room_list=tabs)
     upload_form = UploadRoomForm()
-    if master_sheet_problem:
+    if standard_sheet_problem:
         # without its tabs, every room chosen would be refused as not a choice: say why instead
-        flash(master_sheet_problem, 'error')
+        flash(standard_sheet_problem, 'error')
     elif choose_form.validate_on_submit():
         # one message for all the rooms imported: flashes are kept in the session cookie, which is small
         imported = 0
         for r in choose_form.rooms.data:
             f = RoomForm(
                 display_name=r,
-                sheet_url=current_app.config.get("MASTER_ROOM_SHEET_URL"),
+                sheet_url=current_app.config.get("STANDARD_ROOM_SHEET_URL"),
                 sheet_range=r)
             room = _prepare_room(r, lambda: get_room_from_google_spreadsheet(exam, f))
             if room and _save_new_room(room, say_so=False):
@@ -567,8 +567,8 @@ def import_room_from_master_sheet(exam):
                            exam=exam,
                            new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'),
-                           master_sheet_problem=master_sheet_problem)
+                           standard_sheet_url=current_app.config.get('STANDARD_ROOM_SHEET_URL'),
+                           standard_sheet_problem=standard_sheet_problem)
 
 
 @bp.route('/<exam:exam>/rooms/import/from_csv_upload/', methods=['GET', 'POST'])
@@ -594,7 +594,7 @@ def import_room_from_csv_upload(exam):
                            exam=exam,
                            new_form=new_form, choose_form=choose_form,
                            upload_form=upload_form,
-                           master_sheet_url=current_app.config.get('MASTER_ROOM_SHEET_URL'))
+                           standard_sheet_url=current_app.config.get('STANDARD_ROOM_SHEET_URL'))
 
 
 @bp.route('/<exam:exam>/rooms/import/from_manual/', methods=['GET', 'POST'])
@@ -831,9 +831,9 @@ def import_students_from_canvas_roster(exam):
         except DataValidationError as e:
             # e.g. a roster without emails
             db.session.rollback()
-            flash(f"Couldn't import students from the Canvas roster: {e}", 'error')
+            flash(f"Couldn't import students from the bCourses roster: {e}", 'error')
         except Exception:
-            _flash_unexpected_error("import students from the Canvas roster")
+            _flash_unexpected_error("import students from the bCourses roster")
         return redirect(students_url)
     return _render_import_students(exam, form, from_canvas_form)
 
@@ -844,7 +844,7 @@ def delete_students(exam):
     deleted, did_not_exist = set(), set()
     if form.validate_on_submit():
         if not form.use_all_emails.data:
-            emails = [x for x in str_set_to_set(form.emails.data) if x]
+            emails = list(emails_to_set(form.emails.data))
             students = Student.query.filter(
                 Student.email.in_(emails) & (Student.exam_id == exam.id)).all()
         else:
@@ -971,7 +971,7 @@ def edit_students(exam):  # noqa: C901
                 f"Room Want: {new_room_wants_set}\nRoom Avoid: {new_room_avoids_set}", 'error')
             return render_template('edit_students.html', exam=exam, form=form, student=None)
         if not form.use_all_emails.data:
-            emails = [x for x in str_set_to_set(form.emails.data) if x]
+            emails = list(emails_to_set(form.emails.data))
             students_query = Student.query.filter(
                 Student.email.in_(emails) & (Student.exam_id == exam.id))
         else:
@@ -1408,7 +1408,7 @@ def _photo_response(exam, student, look_up_roster=True):
 
 @bp.app_context_processor
 def inject_env_vars():
-    return dict(wiki_base_url=current_app.config.get('WIKI_BASE_URL'))
+    return dict(docs_url=current_app.config.get('DOCS_URL'))
 
 
 @bp.route('/favicon.ico')
@@ -1425,12 +1425,21 @@ def students_template():
 
 
 @bp.route('/layouts/preview/', methods=['GET', 'POST'])
+def old_preview_layout():
+    """
+    Path: /layouts/preview, the page's old address: sends old links and bookmarks to /room_preview.
+    308 keeps a POST a POST.
+    """
+    return redirect(url_for('views.preview_layout'), code=308)
+
+
+@bp.route('/room_preview/', methods=['GET', 'POST'])
 @login_required
 def preview_layout():
     """
-    Path: /layouts/preview
-    A scratchpad for seating layouts: upload (or paste) the same room CSV the
-    import flow accepts, look at the resulting layout, highlight the seats
+    Path: /room_preview
+    A scratchpad for seat maps: upload (or paste) the same room CSV the
+    import flow accepts, look at the resulting seat map, highlight the seats
     belonging to a layout or attribute, and toggle seats to build a new layout.
     Nothing here touches the database.
     """
@@ -1443,9 +1452,9 @@ def preview_layout():
             else:
                 preview = get_layout_preview_from_text(form.text.data)
         except DataValidationError as e:
-            flash(f"Couldn't preview the layout: {e}", 'error')
+            flash(f"Couldn't preview the seat map: {e}", 'error')
         except Exception:
-            _flash_unexpected_error("preview the layout")
+            _flash_unexpected_error("preview the seat map")
         if preview is not None and not preview['counts']['total']:
             flash("That file did not contain any seats.", 'warning')
             preview = None
@@ -1453,7 +1462,7 @@ def preview_layout():
         for error in errors:
             flash("{}: {}".format(field, error), 'error')
     return render_template('preview_layout.html',
-                           title="Seating Layout Preview",
+                           title="Room Preview",
                            form=form, preview=preview)
 # endregion
 

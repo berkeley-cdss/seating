@@ -6,9 +6,24 @@
 {% block body %}
 <div class="import-students">
   <h2 class="h4">Import students</h2>
-  <p>Import Canvas/bCourses roster (below), or import students via a file, pasting rows, or a Google Sheet URL. See below for formatting.</p>
+  <p>Import the course's roster from bCourses, or import students from a file, pasted rows or a Google Sheet. Both use the options further down.</p>
   <form id="import-students" action="{{ url_for('views.import_students', exam=exam) }}" method="post" enctype="multipart/form-data">
     {{ form.hidden_tag() }}
+    {# Enter in a text field presses the form's first submit button: make that Import, not the bCourses
+       roster button below, which would import the roster in place of the sheet just typed in #}
+    <input id="import-default" class="visually-hidden" type="submit" name="{{ form.submit.name }}" value="Import"
+           tabindex="-1" aria-hidden="true">
+    <h3 class="h5">From bCourses</h3>
+    <p class="form-text">Takes the course's students from bCourses: names, emails and IDs, but no seats or preferences, so replacing preferences clears them.</p>
+    <div class="form-buttons">
+      <input id="import-canvas-roster" class="btn btn-primary" type="submit" value="Import bCourses roster"
+             formaction="{{ url_for('views.import_students_from_canvas_roster', exam=exam) }}">
+    </div>
+    <p id="roster-error" class="import-source-error" role="alert"></p>
+    <p id="roster-status" class="import-status" role="status"></p>
+
+    <h3 class="h5">From a file, pasted rows or a Google Sheet</h3>
+    <p class="form-text">See <a href="#import-format">the format</a> below.</p>
     <div class="import-source">
       <label class="form-label" for="import_file">Upload a CSV, TSV or Excel (.xlsx) file:</label>
       {{ form.file(class="form-control", id="import_file", accept=".csv,.tsv,.txt,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }}
@@ -25,7 +40,7 @@
           {{ form.sheet_url(class="form-control", id="import_sheet_url", type="url", placeholder="https://docs.google.com/spreadsheets/d/...") }}
         </div>
         <div class="col-md-3">
-          <label class="form-label" for="import_sheet_range">tab:</label>
+          <label class="form-label" for="import_sheet_range">Tab:</label>
           {{ form.sheet_range(class="form-control", id="import_sheet_range", placeholder="Sheet1") }}
         </div>
       </div>
@@ -41,16 +56,13 @@
     {{ macros.render_import_strategies_choices(form, canvas_notes=True) }}
     <div class="form-buttons">
       {{ form.submit(id="import-submit", class="btn btn-primary", value="Import") }}
-      <input id="import-canvas-roster" class="btn btn-outline-primary" type="submit" value="Import Canvas roster"
-             formaction="{{ url_for('views.import_students_from_canvas_roster', exam=exam) }}">
     </div>
     <p id="import-status" class="import-status" role="status"></p>
-    <p class="form-text">Import Canvas roster takes the course's students from bCourses: names, emails and ids, but no seats or preferences, so replacing preferences clears them.</p>
   </form>
 
-  <h3 class="h5">Format</h3>
+  <h3 class="h5" id="import-format">Format</h3>
   <ul class="import-format">
-    <li>The first row names the columns. <strong>canvas id</strong>, <strong>email</strong> and <strong>name</strong> are required; <strong>student id</strong> is optional.</li>
+    <li>The first row names the columns. <strong>bcourses id</strong>, <strong>email</strong> and <strong>name</strong> are required; <strong>student id</strong> is optional.</li>
     <li>Preferences: one column per seat attribute (such as <strong>lefty</strong>), with <strong>true</strong> for wants and <strong>false</strong> for avoids; blank is no preference. A <strong>room:&lt;room id&gt;</strong> column does the same for a room.</li>
     <li>Seats, optional: <strong>seat id</strong>, or <strong>session name</strong> and <strong>seat name</strong>.</li>
     <li>The students page's export downloads a file in this format, to edit and import again.</li>
@@ -58,19 +70,26 @@
 </div>
 <script>
   // one source per import: the server would use the first one anyway, so say so before sending. The
-  // Canvas roster button imports none of them, so a source filled in there is likely a wrong click.
+  // bCourses roster button imports none of them, so a source filled in there is likely a wrong click.
+  // Each button shows its messages next to itself.
+  function fromRoster(event) {
+    return Boolean(event.submitter && event.submitter.id === 'import-canvas-roster');
+  }
   (function () {
     var form = document.getElementById('import-students');
-    var error = document.getElementById('import-source-error');
+    var sourceError = document.getElementById('import-source-error');
+    var rosterError = document.getElementById('roster-error');
     form.addEventListener('submit', function (event) {
+      var error = fromRoster(event) ? rosterError : sourceError;
+      (error === rosterError ? sourceError : rosterError).textContent = '';
       var given = [
         document.getElementById('import_file').files.length > 0,
         document.getElementById('import_text').value.trim() !== '',
         document.getElementById('import_sheet_url').value.trim() !== '',
       ].filter(Boolean).length;
-      if (event.submitter && event.submitter.id === 'import-canvas-roster') {
+      if (fromRoster(event)) {
         error.textContent = given > 0
-          ? 'Import Canvas roster doesn\'t use a file, pasted rows or a sheet link: clear them, or choose Import.' : '';
+          ? 'Importing the bCourses roster doesn\'t use a file, pasted rows or a sheet link: clear them, or choose Import.' : '';
       } else {
         error.textContent = given === 0 ? 'Choose a file, paste rows or link a Google Sheet.'
           : given > 1 ? 'Choose only one: a file, pasted rows or a Google Sheet link.' : '';
@@ -93,11 +112,11 @@
     });
   });
 
-  // an import checks every student against the Canvas roster, which takes a while for a large class:
+  // an import checks every student against the bCourses roster, which takes a while for a large class:
   // say it's under way, and don't send it twice. Added last, so it sees whether a check above stopped it.
   (function () {
     var form = document.getElementById('import-students');
-    var status = document.getElementById('import-status');
+    var statuses = [document.getElementById('import-status'), document.getElementById('roster-status')];
     var buttons = form.querySelectorAll('input[type=submit]');
     var importing = false;
     form.addEventListener('submit', function (event) {
@@ -110,6 +129,7 @@
       }
       importing = true;
       buttons.forEach(function (button) { button.classList.add('disabled'); button.setAttribute('aria-disabled', 'true'); });
+      var status = fromRoster(event) ? statuses[1] : statuses[0];
       status.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> ';
       status.appendChild(document.createTextNode(
         'Importing students. This can take 10 to 20 seconds for a large class: please keep this page open.'));
@@ -118,7 +138,7 @@
     window.addEventListener('pageshow', function (event) {
       if (event.persisted) {
         importing = false;
-        status.textContent = '';
+        statuses.forEach(function (status) { status.textContent = ''; });
         buttons.forEach(function (button) { button.classList.remove('disabled'); button.removeAttribute('aria-disabled'); });
       }
     });

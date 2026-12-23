@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  /* Sample CSV helper on the upload form. */
+  /* Example room button on the upload form: previews the sample rows straight away. */
   function initSampleButton() {
     var loadSample = document.getElementById('layout-load-sample');
     if (!loadSample) {
@@ -23,12 +23,13 @@
         return;
       }
       textarea.value = sample.textContent.trim() + '\n';
-      // The example lands in the paste box, so bring that tab forward.
-      var tab = document.getElementById('preview-paste-tab');
-      if (tab) {
-        tab.click();
+      // a chosen file would win over the pasted rows, so drop it
+      var file = document.getElementById('upload_csv_file');
+      if (file) {
+        file.value = '';
       }
-      textarea.focus();
+      // the page comes back with the rows in the paste box, on its tab, to edit and preview again
+      textarea.form.requestSubmit();
     });
   }
 
@@ -39,7 +40,7 @@
       return;
     }
 
-    // Only the seat chart's buttons; the legend's swatches share the seat's
+    // Only the seat map's buttons; the legend's swatches share the seat's
     // look (and its class) but are spans, and belong to no layout.
     var seats = Array.prototype.slice.call(root.querySelectorAll('button.layout-seat'));
     var modeToggle = document.getElementById('layout-mode-toggle');
@@ -190,7 +191,7 @@
       editing = next;
       root.classList.toggle('layout-preview__editing', editing);
       modeToggle.setAttribute('aria-pressed', editing ? 'true' : 'false');
-      modeToggle.textContent = editing ? 'Done editing' : 'New layout';
+      modeToggle.textContent = editing ? 'Done editing' : 'Create new layout';
       editControls.forEach(function (el) {
         el.hidden = !editing;
       });

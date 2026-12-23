@@ -140,11 +140,14 @@ def test_page_has_one_form_with_one_set_of_options(staff):
     assert 'nav-tabs' not in page
     # besides the navbar's Log Out
     assert re.findall(r'<form[^>]*action="([^"]+)"', page) == ['/logout/', IMPORT_URL]
-    # its second button imports the Canvas roster, with the same options
-    assert page.count('value="Import"') == 1
+    # its other button imports the bCourses roster, with the same options
+    # Import, and a hidden copy first in the form, for Enter in a text field to press
+    assert page.count('value="Import"') == 2
+    first_submit = re.search(r'<input[^>]*type="submit"[^>]*>', page.split('id="import-students"')[1]).group(0)
+    assert 'id="import-default"' in first_submit and 'formaction' not in first_submit
     assert f'formaction="{IMPORT_URL}from_canvas_roster/"' in page
     assert page.count('name="missing_student_import_strategy"') == 1
-    assert 'canvas id</strong>, <strong>email</strong> and <strong>name</strong> are required' in page
+    assert 'bcourses id</strong>, <strong>email</strong> and <strong>name</strong> are required' in page
 
 
 def test_page_says_which_options_the_canvas_roster_ignores(staff):
@@ -152,7 +155,7 @@ def test_page_says_which_options_the_canvas_roster_ignores(staff):
     options = re.findall(r'<div class="mb-3">(.*?)</div>\s*(?=<div class="mb-3"|</div>)',
                          page.split('<div class="import-strategies">')[1], re.S)
     ignored = [re.search(r'name="(\w+)"', option).group(1) for option in options
-               if 'Not used when importing the Canvas roster.' in option]
+               if 'Not used when importing the bCourses roster.' in option]
     assert ignored == ['assignment_import_strategy']
 
 

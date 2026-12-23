@@ -94,22 +94,58 @@ def sentry_inits(monkeypatch):
     import sentry_sdk
     calls = []
     monkeypatch.setattr(sentry_sdk, 'init', lambda **kwargs: calls.append(kwargs))
+    for name in ('SENTRY_DSN', 'SENTRY_RELEASE', 'K_REVISION', 'PREVIEW_PR'):
+        monkeypatch.delenv(name, raising=False)
     return calls
 
 
-@pytest.mark.parametrize('config_class', [config.StagingConfig, config.ProductionConfig])
-def test_sentry_reports_from_staging_and_production(monkeypatch, sentry_inits, config_class):
+@pytest.fixture
+def deployed_env(monkeypatch):
     monkeypatch.setenv('DATABASE_URL', 'sqlite://')
     monkeypatch.setenv('SECRET_KEY', 'test')
+    monkeypatch.setenv('SENTRY_DSN', 'https://key@example.ingest.sentry.io/1')
+
+
+@pytest.mark.parametrize('config_class', [config.StagingConfig, config.ProductionConfig])
+def test_sentry_reports_from_staging_and_production(sentry_inits, deployed_env, config_class):
     app_config = config_class()
     application.create_app(app_config)
     assert [call['environment'] for call in sentry_inits] == [app_config.FLASK_ENV]
+    assert sentry_inits[0]['dsn'] == 'https://key@example.ingest.sentry.io/1'
+    assert sentry_inits[0]['traces_sample_rate'] == 0.2
 
 
 @pytest.mark.parametrize('config_class', [config.DevelopmentConfig, config.TestingConfig])
-def test_sentry_is_off_in_development_and_testing(sentry_inits, config_class):
+def test_sentry_is_off_in_development_and_testing(monkeypatch, sentry_inits, config_class):
+    monkeypatch.setenv('SENTRY_DSN', 'https://key@example.ingest.sentry.io/1')
     application.create_app(config_class)
     assert sentry_inits == []
+
+
+def test_sentry_is_off_without_a_dsn(monkeypatch, sentry_inits):
+    monkeypatch.setenv('DATABASE_URL', 'sqlite://')
+    monkeypatch.setenv('SECRET_KEY', 'test')
+    application.create_app(config.ProductionConfig())
+    assert sentry_inits == []
+
+
+def test_previews_report_as_their_own_environment(monkeypatch, sentry_inits, deployed_env):
+    monkeypatch.setenv('PREVIEW_PR', '42')
+    application.create_app(config.StagingConfig())
+    assert sentry_inits[0]['environment'] == 'preview'
+
+
+def test_sentry_release_is_the_deployed_release(monkeypatch, sentry_inits, deployed_env):
+    monkeypatch.setenv('K_REVISION', 'seating-00042-abc')
+    monkeypatch.setenv('SENTRY_RELEASE', 'v1.2.0')
+    application.create_app(config.ProductionConfig())
+    assert sentry_inits[0]['release'] == 'v1.2.0'
+
+
+def test_sentry_release_falls_back_to_the_cloud_run_revision(monkeypatch, sentry_inits, deployed_env):
+    monkeypatch.setenv('K_REVISION', 'seating-staging-00042-abc')
+    application.create_app(config.StagingConfig())
+    assert sentry_inits[0]['release'] == 'seating-staging-00042-abc'
 
 
 def test_expired_canvas_token_sends_you_to_log_in(app):

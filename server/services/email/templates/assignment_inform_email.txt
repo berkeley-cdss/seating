@@ -9,7 +9,7 @@ Seat: {{SEAT}}
 Start Time: {{START_TIME}}
 Duration: {{DURATION}}
 
-You can see where your seat is on the seating chart: {{URL}}
+You can see where your seat is on the seat map: {{URL}}
 
 If you have any questions or need help, please contact the course staff.
 

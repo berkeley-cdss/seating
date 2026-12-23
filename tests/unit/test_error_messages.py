@@ -19,7 +19,7 @@ from server.forms import ChooseCourseOfferingForm
 from server.typings.exception import DataValidationError, GcpError
 
 EXAM_URL = '/offerings/1234567/exams/midterm1'
-MASTER_SHEET_URL = 'https://docs.google.com/spreadsheets/d/master/edit'
+STANDARD_SHEET_URL = 'https://docs.google.com/spreadsheets/d/standard/edit'
 SECRET = 'INSERT INTO students (email) VALUES (oski@berkeley.edu) -- db.internal:5432'
 
 pytestmark = pytest.mark.app_config(WTF_CSRF_ENABLED=False)
@@ -83,11 +83,11 @@ def test_room_save_error_hides_the_exception(staff, database_goes_down):
 
 
 def test_layout_preview_of_a_file_that_is_not_utf8(staff):
-    response = staff.post('/layouts/preview/', data={
+    response = staff.post('/room_preview/', data={
         'file': (io.BytesIO('row,seat\nA,1\n'.encode('utf-16')), 'room.csv'), 'submit': 'y',
     }, content_type='multipart/form-data')
     assert response.status_code == 200
-    assert escape("Couldn't preview the layout: Save the file as CSV with UTF-8 encoding") in response.text
+    assert escape("Couldn't preview the seat map: Save the file as CSV with UTF-8 encoding") in response.text
 
 
 def test_room_file_that_is_not_utf8(staff):
@@ -112,7 +112,7 @@ def test_canvas_roster_import_keeps_messages_written_for_users(staff, monkeypatc
     monkeypatch.setattr(server.views, 'get_students_from_canvas', missing_emails)
     staff.post(f'{EXAM_URL}/students/import/from_canvas_roster/', data={'submit': 'y'})
     assert _flashes(staff) == [
-        ('error', 'Couldn\'t import students from the Canvas roster: Missing "email" column')]
+        ('error', 'Couldn\'t import students from the bCourses roster: Missing "email" column')]
 
 
 EDIT_ROOM = {'display_name': 'Soda 999', 'movable_seats-0-attributes': '', 'movable_seats-0-count': '0', 'submit': 'y'}
@@ -393,13 +393,13 @@ def test_imported_room_says_it_was_imported(staff):
     assert _flashes(staff) == [('success', "Imported room 'Cory 277'.")]
 
 
-@pytest.mark.app_config(MASTER_ROOM_SHEET_URL=MASTER_SHEET_URL)
-def test_master_sheet_rooms_say_how_many_were_imported(staff, monkeypatch):
+@pytest.mark.app_config(STANDARD_ROOM_SHEET_URL=STANDARD_SHEET_URL)
+def test_standard_sheet_rooms_say_how_many_were_imported(staff, monkeypatch):
     monkeypatch.setattr(server.views, 'get_spreadsheet_tabs', lambda url: ['Cory 277', 'Wheeler 150'])
     monkeypatch.setattr(server.views, 'get_room_from_google_spreadsheet',
                         lambda exam, form: Room(exam_id=exam.id, name=form.display_name.data.lower().replace(' ', ''),
                                                 display_name=form.display_name.data))
-    staff.post(f'{EXAM_URL}/rooms/import/from_master_sheet/',
+    staff.post(f'{EXAM_URL}/rooms/import/from_standard_sheet/',
                data={'rooms': ['Cory 277', 'Wheeler 150'], 'submit': 'y'})
     assert _flashes(staff) == [('success', "Imported 2 rooms.")]
 
@@ -425,8 +425,8 @@ def test_custom_sheet_room_is_saved(staff, monkeypatch):
     assert Room.query.filter_by(exam_id=1, display_name='Cory 277').count() == 1
 
 
-@pytest.mark.app_config(MASTER_ROOM_SHEET_URL=MASTER_SHEET_URL)
-def test_master_sheet_rooms_report_each_failure(staff, monkeypatch):
+@pytest.mark.app_config(STANDARD_ROOM_SHEET_URL=STANDARD_SHEET_URL)
+def test_standard_sheet_rooms_report_each_failure(staff, monkeypatch):
     monkeypatch.setattr(server.views, 'get_spreadsheet_tabs', lambda url: ['Cory 277', 'Wheeler 150'])
 
     def get_room(exam, form):
@@ -434,7 +434,7 @@ def test_master_sheet_rooms_report_each_failure(staff, monkeypatch):
             raise GcpError('Sheet is empty')
         return Room(exam_id=exam.id, name='wheeler150', display_name='Wheeler 150')
     monkeypatch.setattr(server.views, 'get_room_from_google_spreadsheet', get_room)
-    staff.post(f'{EXAM_URL}/rooms/import/from_master_sheet/',
+    staff.post(f'{EXAM_URL}/rooms/import/from_standard_sheet/',
                data={'rooms': ['Cory 277', 'Wheeler 150'], 'submit': 'y'})
     assert _flashes(staff) == [('error', "Couldn't import room 'Cory 277': Sheet is empty"),
                                ('success', "Imported 1 room.")]
@@ -444,13 +444,13 @@ def test_master_sheet_rooms_report_each_failure(staff, monkeypatch):
 def test_canvas_roster_import_error_hides_the_exception(staff, monkeypatch):
     monkeypatch.setattr(server.views, 'get_students_from_canvas', _db_error)
     staff.post(f'{EXAM_URL}/students/import/from_canvas_roster/', data={'submit': 'y'})
-    _assert_unexpected_error_flashed(staff, "Couldn't import students from the Canvas roster")
+    _assert_unexpected_error_flashed(staff, "Couldn't import students from the bCourses roster")
 
 
 def test_layout_preview_error_hides_the_exception(staff, monkeypatch):
     monkeypatch.setattr(server.views, 'get_layout_preview_from_text', _db_error)
-    response = staff.post('/layouts/preview/', data={'text': 'row,seat\nA,1\n'})
-    assert re.search(r"Couldn(&#39;|')t preview the layout due to an unexpected error \(ref [0-9a-f]{8}\)\.",
+    response = staff.post('/room_preview/', data={'text': 'row,seat\nA,1\n'})
+    assert re.search(r"Couldn(&#39;|')t preview the seat map due to an unexpected error \(ref [0-9a-f]{8}\)\.",
                      response.text)
     assert 'oski' not in response.text
 
@@ -488,10 +488,10 @@ def test_hiding_reports_success_without_the_database(staff, monkeypatch):
     monkeypatch.setattr(db.session, 'commit', commit)
     staff.post('/offerings/1234567/hide/')
     assert _flashes(staff) == [('success', 'Hid Introduction to Software Engineering (Fall 2023). Its exams are kept;'
-                                           ' import it again from Canvas to show it again.')]
+                                           ' import it again from bCourses to show it again.')]
 
 
-@pytest.mark.app_config(MASTER_ROOM_SHEET_URL=MASTER_SHEET_URL)
+@pytest.mark.app_config(STANDARD_ROOM_SHEET_URL=STANDARD_SHEET_URL)
 def test_failed_room_lookup_does_not_fail_the_next_rooms(staff, monkeypatch):
     # on Postgres a failed statement aborts the transaction until a rollback
     monkeypatch.setattr(server.views, 'get_spreadsheet_tabs', lambda url: ['Cory 277', 'Wheeler 150'])
@@ -505,7 +505,7 @@ def test_failed_room_lookup_does_not_fail_the_next_rooms(staff, monkeypatch):
         assert rolled_back
         return Room(exam_id=exam.id, name='wheeler150', display_name='Wheeler 150')
     monkeypatch.setattr(server.views, 'get_room_from_google_spreadsheet', get_room)
-    staff.post(f'{EXAM_URL}/rooms/import/from_master_sheet/',
+    staff.post(f'{EXAM_URL}/rooms/import/from_standard_sheet/',
                data={'rooms': ['Cory 277', 'Wheeler 150'], 'submit': 'y'})
     _assert_unexpected_error_flashed(staff, "Couldn't import room 'Cory 277'")
     assert Room.query.filter_by(exam_id=1, display_name='Wheeler 150').count() == 1

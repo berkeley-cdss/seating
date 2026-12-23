@@ -1,3 +1,5 @@
+# Patterns here only match at the top level unless they start with **/
+
 # VCS and CI
 .git
 .gitignore
@@ -7,21 +9,26 @@
 .venv
 venv/
 ENV/
-__pycache__/
-*.py[cod]
+**/__pycache__/
+**/*.py[cod]
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 .cache/
 
 # Secrets and local config - never bake these into an image
-.env*
-gcp-service-account-credentials.json
-client_secret.json
+**/.env*
+**/gcp-service-account-credentials.json
+**/client_secret.json
+# Written into the checkout by google-github-actions/auth during deploys
+**/gha-creds-*.json
 secrets.sh
 setup*.sh
 
-# Local databases
-*.db
+# Local databases, copies of them, and exports
+**/*.db
+**/*.db.*
+**/*.sql
 
 # Tests, which the app only needs for `flask seeddb`, and their output
 tests/
@@ -32,21 +39,24 @@ htmlcov/
 .coverage.*
 coverage.xml
 
-# Editor and OS files
+# Editor, agent and OS files
 .vscode
+.idea
+.claude
+*.swp
 **/.DS_Store
 
-# Docs and dev-only tooling
+# Docs and dev-only tooling (the app links to docs/ on GitHub, it never reads it)
+docs/
 README.md
+Dockerfile
+.dockerignore
 codecov.yml
 .flake8
 requirements-dev.txt
 
 # Other
-*.pyc
-*.pyo
-*.pyd
 .Python
 dist
 build
-*.log
+**/*.log

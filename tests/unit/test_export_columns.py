@@ -8,7 +8,7 @@ import io
 from server.models import db, Exam, Student
 from server.services.core.export import export_exam_student_info
 
-STANDARD = ['name', 'email', 'student id', 'canvas id', 'session name',
+STANDARD = ['name', 'email', 'student id', 'bcourses id', 'session name',
             'seat name', 'emailed', 'room id', 'seat id', 'public seat url']
 
 

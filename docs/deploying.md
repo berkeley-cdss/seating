@@ -14,6 +14,10 @@ The app runs on Google Cloud Run from the `Dockerfile`: one non-root gunicorn wo
   gcloud projects remove-iam-policy-binding staging-cdss-web-apps --member=serviceAccount:seating-gh-actions-deployer@staging-cdss-web-apps.iam.gserviceaccount.com --role=roles/iam.serviceAccountUser --condition=None
   ```
 - **Staging:** every push to `main` is built and deployed to `seating-staging` by a Cloud Build trigger in `staging-cdss-web-apps`. Each image is tagged with its commit SHA.
+  The trigger only changes the service's image, so staging's environment variables are set on the service by hand and kept from one deploy to the next. Among them is `SENTRY_DSN`; without it, staging doesn't report to Sentry. The production and preview workflows take it from the repository's `SENTRY_DSN` Actions variable. To set it on staging:
+  ```bash
+  gcloud run services update seating-staging --project=staging-cdss-web-apps --region=us-west1 --update-env-vars=SENTRY_DSN=<the DSN>
+  ```
 - **Production:** see below.
 
 ## Production

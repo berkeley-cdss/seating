@@ -1,5 +1,7 @@
-# Database
+# Databases, copies of them, and exports
 *.db
+*.db.*
+*.sql
 
 # Secrets
 secrets.sh
@@ -107,6 +109,8 @@ axe/
 
 # gcp credentials
 gcp-service-account-credentials.json
+# Written into the checkout by google-github-actions/auth during deploys
+gha-creds-*.json
 
 # bootstrap
 setup*.sh
@@ -116,6 +120,6 @@ setup*.sh
 .vscode/
 .claude/
 .idea/
-mypy_cache/
+.mypy_cache/
 .ruff_cache/
 *.swp

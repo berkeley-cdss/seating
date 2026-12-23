@@ -242,11 +242,16 @@ jobs:
           #   account (seating-app), so no key is stored or passed.
           # - CLOUD_SQL_INSTANCE, DB_USER, DB_NAME: Cloud SQL IAM database auth as
           #   the service's own account; no password.
+          # - SENTRY_DSN comes from the repository's SENTRY_DSN variable; without
+          #   it, the app doesn't report to Sentry. SENTRY_RELEASE tags each error
+          #   with the release tag that was deployed.
           env_vars: |
             FLASK_ENV=production
+            SENTRY_DSN=${{ vars.SENTRY_DSN }}
+            SENTRY_RELEASE=${{ github.ref_name }}
             RUN_MIGRATIONS=${{ github.event_name == 'push' }}
             SERVER_BASE_URL=https://seating.berkeley.edu/
-            WIKI_BASE_URL=https://github.com/berkeley-cdss/seating/wiki/
+            DOCS_URL=https://github.com/berkeley-cdss/seating/blob/main/docs/README.md
             CANVAS_SERVER_URL=https://bcourses.berkeley.edu/
             C1C_API_DOMAIN=https://c1c-api.sait-west.berkeley.edu
             C1C_PHOTO_CACHE_LIFE=7776000
@@ -259,7 +264,7 @@ jobs:
             CLOUD_SQL_INSTANCE=production-cdss-web-apps:us-west1:production-cdss-web-apps-1
             DB_USER=seating-app@production-cdss-web-apps.iam
             DB_NAME=seating
-            MASTER_ROOM_SHEET_URL=https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA/edit?usp=sharing
+            STANDARD_ROOM_SHEET_URL=https://docs.google.com/spreadsheets/d/16a1uZJl54A5_J2XpyzIBblH7LPlFCKc5Cx86CFTbZTA/edit?usp=sharing
           secrets: |
             SECRET_KEY=seating-secret-key:latest
             CANVAS_CLIENT_ID=seating-canvas-client-id:latest

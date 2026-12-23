@@ -7,16 +7,16 @@
 
 <ul class="nav nav-tabs" role="tablist">
   <li class="nav-item" role="presentation">
-    <button class="nav-link active" id="sheet-tab" data-bs-toggle="tab" data-bs-target="#sheet-panel" type="button" role="tab" aria-controls="sheet-panel" aria-selected="true">Import from Custom Sheet</button>
+    <button class="nav-link active" id="sheet-tab" data-bs-toggle="tab" data-bs-target="#sheet-panel" type="button" role="tab" aria-controls="sheet-panel" aria-selected="true">Import from a custom sheet</button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" id="choice-tab" data-bs-toggle="tab" data-bs-target="#choice-panel" type="button" role="tab" aria-controls="choice-panel" aria-selected="false">Import from Master Sheet</button>
+    <button class="nav-link" id="choice-tab" data-bs-toggle="tab" data-bs-target="#choice-panel" type="button" role="tab" aria-controls="choice-panel" aria-selected="false">Import from the standard room sheet</button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" id="upload-tab" data-bs-toggle="tab" data-bs-target="#upload-panel" type="button" role="tab" aria-controls="upload-panel" aria-selected="false">Import from CSV Upload</button>
+    <button class="nav-link" id="upload-tab" data-bs-toggle="tab" data-bs-target="#upload-panel" type="button" role="tab" aria-controls="upload-panel" aria-selected="false">Import from CSV upload</button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" id="manual-tab" data-bs-toggle="tab" data-bs-target="#manual-panel" type="button" role="tab" aria-controls="manual-panel" aria-selected="false">Manual Entry</button>
+    <button class="nav-link" id="manual-tab" data-bs-toggle="tab" data-bs-target="#manual-panel" type="button" role="tab" aria-controls="manual-panel" aria-selected="false">Manual entry</button>
   </li>
 </ul>
 
@@ -59,15 +59,15 @@
   </div>
 
   <div class="tab-pane" id="choice-panel" role="tabpanel" aria-labelledby="choice-tab" tabindex="0">
-    {% if master_sheet_url %}
+    {% if standard_sheet_url %}
     <div class="mb-3">
-    Master Sheet URL: <a href="{{ master_sheet_url }}" target="_blank">{{ master_sheet_url }}</a>
+    Standard room sheet URL: <a href="{{ standard_sheet_url }}" target="_blank">{{ standard_sheet_url }}</a>
     </div>
     {% endif %}
-    {% if master_sheet_problem %}
-    <p class="text-danger">{{ master_sheet_problem }}</p>
+    {% if standard_sheet_problem %}
+    <p class="text-danger">{{ standard_sheet_problem }}</p>
     {% else %}
-    <form action="{{ url_for('views.import_room_from_master_sheet', exam=exam) }}" method="post">
+    <form action="{{ url_for('views.import_room_from_standard_sheet', exam=exam) }}" method="post">
       {{ choose_form.hidden_tag() }}
       <div class="checkbox">{{ choose_form.rooms }}</div>
       <div class="row">
@@ -108,14 +108,14 @@
       <div class="form-buttons">{{ upload_form.submit(class="btn btn-primary") }}</div>
     </form>
     <p>
-      Not sure the file is right? <a href="{{ url_for('views.preview_layout') }}">Preview a layout CSV</a>
+      Not sure the file is right? <a href="{{ url_for('views.preview_layout') }}">Preview its seat map</a>
       without saving it to this exam.
     </p>
   </div>
 
   <div class="tab-pane" id="manual-panel" role="tabpanel" aria-labelledby="manual-tab" tabindex="0">
     <div class="form-buttons">
-      <a class="btn btn-primary" href="{{ url_for('views.import_room_manually', exam=exam) }}">Create New Room</a>
+      <a class="btn btn-primary" href="{{ url_for('views.import_room_manually', exam=exam) }}">Create new room</a>
     </div>
   </div>
 </div>

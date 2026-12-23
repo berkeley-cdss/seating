@@ -44,7 +44,7 @@ class ConfigBase(object):
     def __init__(self):
         getenv = self.getenv
         self.SERVER_BASE_URL = getenv('SERVER_BASE_URL', "http://localhost:5000/")
-        self.WIKI_BASE_URL = getenv('WIKI_BASE_URL', "https://github.com/berkeley-cdss/seating/wiki/")
+        self.DOCS_URL = getenv('DOCS_URL', "https://github.com/berkeley-cdss/seating/blob/main/docs/README.md")
 
         # Coogle Service Account Cred setup
         self.GCP_SA_CRED_TYPE = getenv('GCP_SA_CRED_TYPE', GcpSaCredType.FILE.value)
@@ -74,8 +74,8 @@ class ConfigBase(object):
         self.C1C_API_PASSWORD = getenv('C1C_API_PASSWORD', optional=True)
         self.C1C_PHOTO_CACHE_LIFE = int(getenv('C1C_PHOTO_CACHE_LIFE', 3600 * 24 * 90))
 
-        # Master room sheet
-        self.MASTER_ROOM_SHEET_URL = getenv('MASTER_ROOM_SHEET_URL', optional=True)
+        # Standard room sheet
+        self.STANDARD_ROOM_SHEET_URL = getenv('STANDARD_ROOM_SHEET_URL', optional=True)
 
         # How long a Canvas sign-in is trusted, in seconds, before the user must sign in again
         sign_in_max_age = getenv('SIGN_IN_MAX_AGE', optional=True)

@@ -24,13 +24,13 @@ def test_whole_numbers_are_canvas_ids(canvas_id):
 
 @pytest.mark.parametrize('canvas_id', ['FALSE', 'abc123', '234567.5', '12-34', 'UID:123', '١٢٣'])
 def test_anything_else_is_not_a_number(canvas_id):
-    assert canvas_id_problem(canvas_id) == f'canvas id {canvas_id} is not a number'
+    assert canvas_id_problem(canvas_id) == f'bCourses ID {canvas_id} is not a number'
 
 
 @pytest.mark.parametrize('canvas_id', ['1.072E+16', '1.0720000001234567e16', '1E16', '1.072E16'])
 def test_scientific_notation_is_explained(canvas_id):
     assert canvas_id_problem(canvas_id) == (
-        f'canvas id {canvas_id} is in scientific notation, which a spreadsheet uses for long numbers '
+        f'bCourses ID {canvas_id} is in scientific notation, which a spreadsheet uses for long numbers '
         f'and which loses their last digits: format the column as text and export again')
 
 
@@ -53,8 +53,8 @@ def test_rows_with_bad_canvas_ids_are_skipped(exam):
                                                    'c@berkeley.edu,Cy,777777\n')
     assert [student.canvas_id for student in new] == ['777777'] and not updated
     assert skipped == [
-        'Row 2 (Ann, a@berkeley.edu, canvas id FALSE): canvas id FALSE is not a number',
-        'Row 3 (Bo, b@berkeley.edu, canvas id 1.072E+16): canvas id 1.072E+16 is in scientific notation, which a '
+        'Row 2 (Ann, a@berkeley.edu, bCourses ID FALSE): bCourses ID FALSE is not a number',
+        'Row 3 (Bo, b@berkeley.edu, bCourses ID 1.072E+16): bCourses ID 1.072E+16 is in scientific notation, which a '
         'spreadsheet uses for long numbers and which loses their last digits: format the column as text and export again',
     ]
     assert Student.query.filter(Student.canvas_id.in_(['FALSE', '1.072E+16'])).count() == 0
