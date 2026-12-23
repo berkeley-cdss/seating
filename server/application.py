@@ -198,6 +198,9 @@ def init_sentry(environment):
         # error can be traced to the deploy that brought it. Otherwise Cloud Run's revision name
         # (K_REVISION) still tells deploys apart.
         release=os.getenv('SENTRY_RELEASE') or os.getenv('K_REVISION'),
+        # Leave variables' values out of tracebacks: they can hold Canvas access tokens, which
+        # Sentry's own filter misses under most names, and students' details.
+        include_local_variables=False,
         # Every error is reported; only performance data is sampled. Tracing and profiling cost
         # some latency and memory, so trace 1 request in 5 and profile each traced one.
         traces_sample_rate=0.2,

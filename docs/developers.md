@@ -142,7 +142,8 @@ development and testing never report. Each error is tagged with an environment (
 previews, and `SENTRY_RELEASE` or else the Cloud Run revision for staging. The production and preview
 workflows read the DSN from the repository's `SENTRY_DSN` Actions variable; staging, which Cloud
 Build deploys, needs `SENTRY_DSN` set on the `seating-staging` service. All errors are sent; 1
-request in 5 is traced for performance (`init_sentry` in `server/application.py`).
+request in 5 is traced for performance (`init_sentry` in `server/application.py`). Tracebacks
+leave out variables' values, which can include Canvas access tokens.
 
 ### Codecov (optional)
 
