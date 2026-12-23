@@ -13,6 +13,7 @@ from sentry_sdk.transport import Transport
 
 from server import sentry
 from server.sentry import init_sentry
+from server.services.email import smtp
 
 
 # In two parts, as reports quote the source lines around an error.
@@ -196,3 +197,25 @@ def test_traces_say_how_many_requests_are_traced(app, reports, monkeypatch):
     app.test_client().get("/ok")
     [headers] = reports.headers
     assert headers["trace"]["sample_rate"] == "0.2"
+
+
+def test_email_failures_are_reported_apart(app, reports, monkeypatch):
+    # Sentry groups reports by their type and traceback, which each failure needs to have.
+    class BrokenServer:
+        def quit(self):
+            raise ConnectionError
+
+    def fail(**options):
+        raise ValueError
+
+    config = smtp.SMTPConfig("127.0.0.1", 1, "user", "password", "seating@example.edu")
+    message = smtp.construct_email(from_addr="a@example.edu", to_addr="b@example.edu", subject="s", body="b")
+    with app.test_request_context():
+        monkeypatch.setattr(smtp, "SMTP", lambda *args: fail())
+        assert smtp.construct_smtp_server(config) is None
+        monkeypatch.setattr(smtp, "construct_smtp_server", lambda config: BrokenServer())
+        monkeypatch.setattr(smtp, "send_email_batch", fail)
+        assert smtp.send_emails(smtp=config, messages=[message])[1][0][0] is message
+    failures = [error["exception"]["values"][-1] for error in reports.of("event")]
+    assert [(failure["type"], failure["stacktrace"]["frames"][-1]["function"]) for failure in failures] == [
+        ("ValueError", "fail"), ("ValueError", "fail"), ("ConnectionError", "quit")]
