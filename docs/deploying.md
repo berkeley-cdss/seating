@@ -79,7 +79,7 @@ The workflow can't grant itself access, so these were done once, by hand. Produc
 
 ## Load Balancer
 
-Production is reached at `seating.berkeley.edu` through the `cdss-web-apps` external Application Load Balancer in `production-cdss-web-apps`, at `136.68.214.200`. oh (`oh.berkeley.edu`) and sections (`sections.berkeley.edu`) share it. The workflow's `--ingress=internal-and-cloud-load-balancing` lets only the load balancer reach the service, so the `run.app` URL returns 404 from the internet. The load balancer sends `X-Forwarded-Proto`, which `ProxyFix` trusts, just as Cloud Run's own does. Nothing in seating uses the client's address, so its added `X-Forwarded-For` entry changes nothing.
+Production is reached at `seating.berkeley.edu` through the `cdss-web-apps` external Application Load Balancer in `production-cdss-web-apps`. oh (`oh.berkeley.edu`) and sections (`sections.berkeley.edu`) share it. The workflow's `--ingress=internal-and-cloud-load-balancing` lets only the load balancer reach the service, so the `run.app` URL returns 404 from the internet. The load balancer sends `X-Forwarded-Proto`, which `ProxyFix` trusts, just as Cloud Run's own does. Nothing in seating uses the client's address, so its added `X-Forwarded-For` entry changes nothing.
 
 The load balancer itself was made by hand, once, for all three apps: the address `cdss-web-apps-ip`, the URL map `cdss-web-apps-url-map` (any other host is redirected to `sections.berkeley.edu`), the proxies `cdss-web-apps-https-proxy` and `cdss-web-apps-http-proxy` (whose URL map `cdss-web-apps-http-redirect` sends every request to HTTPS), their forwarding rules, and the certificate map `cdss-web-apps-cert-map`. seating's own part was added with:
 
@@ -94,10 +94,10 @@ gcloud certificate-manager certificates create seating-cert --domains=seating.be
 gcloud certificate-manager maps entries create seating-entry --map=cdss-web-apps-cert-map --hostname=seating.berkeley.edu --certificates=seating-cert --project=$P
 ```
 
-Campus DNS for `berkeley.edu` holds two records for it, and both need to stay:
+Campus DNS for `berkeley.edu` holds two records for `seating.berkeley.edu`, and both need to stay:
 
-- **`seating.berkeley.edu`**, an A record to the load balancer's address.
-- **`_acme-challenge.seating.berkeley.edu`**, a CNAME that lets Google issue and renew `seating-cert`. Without it, the site keeps working until the certificate expires, then browsers show security warnings. To see the value it should have, run `gcloud certificate-manager dns-authorizations describe seating-dns-auth --project=production-cdss-web-apps`.
+- **`seating.berkeley.edu`**, an A record to the load balancer's address (`cdss-web-apps-ip`).
+- **`_acme-challenge.seating.berkeley.edu`**, a CNAME that lets Google issue and renew the certificate, `seating-cert`. Without it, the site keeps working until the certificate expires, then browsers show security warnings. To see the value it should have, run `gcloud certificate-manager dns-authorizations describe seating-dns-auth --project=production-cdss-web-apps`.
 
 `gcloud certificate-manager certificates describe seating-cert --project=production-cdss-web-apps` shows the certificate `ACTIVE` once both resolve; until then, HTTPS to the host fails.
 
