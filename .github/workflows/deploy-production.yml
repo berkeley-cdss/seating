@@ -211,8 +211,9 @@ jobs:
           # Cloud NAT (cdss-web-apps-nat) gives it a fixed IP that C1C allows.
           # Without all-traffic, requests to C1C would leave from Cloud Run's
           # shared IPs and be refused.
-          # Ingress (see docs/deploying.md, "Load Balancer"): only the cdss-web-apps
-          # load balancer, which serves seating.berkeley.edu, can reach the service.
+          # Ingress (see docs/deploying.md, "Load Balancer"): the internet can reach the
+          # service only through the cdss-web-apps load balancer, which serves
+          # seating.berkeley.edu.
           # Removing a flag here doesn't reset it: set the new value (say
           # --min-instances=0) for one deploy instead.
           flags: >-

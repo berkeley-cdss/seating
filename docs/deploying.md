@@ -79,9 +79,9 @@ The workflow can't grant itself access, so these were done once, by hand. Produc
 
 ## Load Balancer
 
-Production is reached at `seating.berkeley.edu` through the `cdss-web-apps` external Application Load Balancer in `production-cdss-web-apps`. oh (`oh.berkeley.edu`) and sections (`sections.berkeley.edu`) share it. The workflow's `--ingress=internal-and-cloud-load-balancing` lets only the load balancer reach the service, so the `run.app` URL returns 404 from the internet. The load balancer sends `X-Forwarded-Proto`, which `ProxyFix` trusts, just as Cloud Run's own does. Nothing in seating uses the client's address, so its added `X-Forwarded-For` entry changes nothing.
+Production is reached at `seating.berkeley.edu` through the `cdss-web-apps` external Application Load Balancer in `production-cdss-web-apps`, shared with oh (`oh.berkeley.edu`) and sections (`sections.berkeley.edu`). Its URL map sends each host to its service's serverless network endpoint group (`seating-neg` here). The workflow's `--ingress=internal-and-cloud-load-balancing` lets the internet reach the service only through the load balancer, so the `run.app` URL returns 404 from outside. It also admits internal traffic: a workload in the project, such as a service on `cdss-web-apps-vpc`, can still call the `run.app` URL directly.
 
-The load balancer itself was made by hand, once, for all three apps: the address `cdss-web-apps-ip`, the URL map `cdss-web-apps-url-map` (any other host is redirected to `sections.berkeley.edu`), the proxies `cdss-web-apps-https-proxy` and `cdss-web-apps-http-proxy` (whose URL map `cdss-web-apps-http-redirect` sends every request to HTTPS), their forwarding rules, and the certificate map `cdss-web-apps-cert-map`. seating's own part was added with:
+The load balancer itself was made by hand, once, for all three apps: the address `cdss-web-apps-ip`, the URL map `cdss-web-apps-url-map` (any other host is redirected to `sections.berkeley.edu`), the proxies `cdss-web-apps-https-proxy` and `cdss-web-apps-http-proxy` (whose URL map `cdss-web-apps-http-redirect` sends every request to HTTPS), their forwarding rules, and the certificate map `cdss-web-apps-cert-map`. These commands make this app's part:
 
 ```
 P=production-cdss-web-apps
@@ -101,10 +101,7 @@ Campus DNS for `berkeley.edu` holds two records for `seating.berkeley.edu`, and 
 
 `gcloud certificate-manager certificates describe seating-cert --project=production-cdss-web-apps` shows the certificate `ACTIVE` once both resolve; until then, HTTPS to the host fails.
 
-Moving production onto the host takes two changes:
-
-- `SERVER_BASE_URL` in the workflow's `env_vars` is `https://seating.berkeley.edu/`, which links in emails use.
-- The `--ingress` flag above, released only once the host serves pages, since it closes the `run.app` URL.
+Links in emails use the workflow's `SERVER_BASE_URL`, `https://seating.berkeley.edu/`. The load balancer sends `X-Forwarded-Proto`, which `ProxyFix` trusts, just as Cloud Run's own does. Nothing in seating uses the client's address, so the `X-Forwarded-For` entry the load balancer adds changes nothing, and seating has no `TRUSTED_PROXY_HOPS` setting as oh and sections do.
 
 ## Production Scaling
 
