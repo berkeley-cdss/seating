@@ -6,15 +6,18 @@ development and the tests never do.
 Errors the app handles are reported too, if it logs them (logger.error or
 logger.exception).
 
-Reports must not hold access tokens, session IDs or students' details, which
-Sentry's own filter mostly misses. So they leave out variables, forms, query
-strings, log lines and the addresses of requests to other services, and error
-messages are redacted. The database's errors leave out the statement's values
-because of hide_parameters, in config.py.
+Reports must not hold access tokens, session IDs or students' details. An error's
+message can quote any of them, so reports have only what is listed here: an
+error's type and traceback, the log message as written in the code, and the
+request's method and address. The rest is in the logs, next to a line with the
+report's ID. Log errors with %s placeholders, not f-strings, whose
+values would be sent.
 """
 
+import logging
 import os
-import re
+import random
+import threading
 
 import flask
 
@@ -24,61 +27,58 @@ REPORTING_ENVIRONMENTS = (AppEnvironment.STAGING.value, AppEnvironment.PRODUCTIO
 # The share of requests traced for performance.
 TRACE_RATE = 0.2
 
-# An email address, wherever it's written.
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-# The row or key a Postgres error quotes, as psycopg2 ("DETAIL: ...", up to
-# SQLAlchemy's "[SQL: ...]") and pg8000 (a dict's "D") write it.
-PSYCOPG2_DETAIL = re.compile(r"DETAIL:.*?(?=\n\[SQL:|\Z)", re.DOTALL)
-PG8000_DETAIL = re.compile(r"""'D': (?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")""", re.DOTALL)
+logger = logging.getLogger(__name__)
+# Held by the request that is waiting for error reports to be sent.
+sending = threading.Lock()
 
 
-def redact(text):
-    """``text`` without email addresses or the values in a Postgres error."""
-    if not isinstance(text, str):
-        return text
-    text = PSYCOPG2_DETAIL.sub("DETAIL: [Filtered]", text)
-    text = PG8000_DETAIL.sub("'D': '[Filtered]'", text)
-    return EMAIL.sub("[email]", text)
-
-
-def without_query_string(event, hint=None):
-    """Canvas's sign-in codes come back in the query string."""
-    event.get("request", {}).pop("query_string", None)
+def clean_request(event, hint=None):
+    """Only the method and the address without its query string: Canvas's sign-in
+    codes come back in the query string, and headers can repeat it."""
+    sent = event.get("request") or {}
+    event["request"] = {name: sent[name] for name in ("method", "url") if name in sent}
     return event
 
 
 def clean_error(event, hint=None):
-    """What an error report leaves out. Called while the error is being reported,
-    during the request."""
+    """An error's type and traceback, without its message. Called while the error
+    is being reported, during the request."""
     for exception in (event.get("exception") or {}).get("values") or []:
-        exception["value"] = redact(exception.get("value"))
+        exception["value"] = None
     log = event.get("logentry")
     if log:
-        for name in ("message", "formatted"):
-            if name in log:
-                log[name] = redact(log[name])
-        # Already in "formatted".
-        log.pop("params", None)
+        # The text as it is in the code, before its values are filled in.
+        event["logentry"] = {"message": log.get("message")}
+    # Values passed to the logger.
+    event.pop("extra", None)
     if flask.has_request_context():
         flask.g.sentry_error_reported = True
-    return without_query_string(event)
+    logger.warning("Reported the error logged next to this to Sentry, as event %s", event["event_id"])
+    return clean_request(event)
 
 
 def send_errors_before_answering(error=None):
     """Sentry sends from a background thread, which Cloud Run gives almost no CPU
     once the response is sent, so wait for an error's report to go. Traces
     aren't worth the wait: some may be lost."""
-    if flask.g.pop("sentry_error_reported", False):
+    if not flask.g.pop("sentry_error_reported", False):
+        return
+    # One request at a time: the SDK has them wait in turn, so if Sentry is slow
+    # while many requests fail, they'd hold up every thread.
+    if sending.acquire(blocking=False):
         import sentry_sdk
 
-        sentry_sdk.flush(timeout=2)
+        try:
+            sentry_sdk.flush(timeout=2)
+        finally:
+            sending.release()
 
 
-def trace_rate(context):
-    """How often to trace a request. As a function rather than
-    traces_sample_rate, which lets a request's own headers decide."""
+def should_trace(context):
+    """Whether to trace a request. Decided here rather than by giving Sentry the
+    rate, which lets a request's own headers decide."""
     path = context.get("wsgi_environ", {}).get("PATH_INFO", "")
-    return 0 if path == "/health" else TRACE_RATE
+    return not path.startswith("/health") and random.random() < TRACE_RATE
 
 
 def init_sentry(app: flask.Flask):
@@ -88,7 +88,6 @@ def init_sentry(app: flask.Flask):
         return
 
     import sentry_sdk
-    from sentry_sdk.integrations.logging import LoggingIntegration
     from sentry_sdk.integrations.stdlib import StdlibIntegration
 
     # Staging and PR previews both run as staging, so previews report as "preview"
@@ -105,7 +104,7 @@ def init_sentry(app: flask.Flask):
         release=os.getenv("SENTRY_RELEASE") or os.getenv("K_REVISION"),
         # Every error is reported; only performance data is sampled, as tracing
         # and profiling cost some latency and memory. Each traced request is profiled.
-        traces_sampler=trace_rate,
+        traces_sampler=should_trace,
         profiles_sample_rate=1.0,
         # Don't join traces started outside our Sentry organization, or send ours
         # to other services.
@@ -115,9 +114,9 @@ def init_sentry(app: flask.Flask):
         include_local_variables=False,
         max_request_body_size="never",
         before_send=clean_error,
-        before_send_transaction=without_query_string,
-        # Without the log lines before an error, as some name people.
-        integrations=[LoggingIntegration(level=None)],
+        before_send_transaction=clean_request,
+        # What led up to an error: log lines, which can name people, and SQL.
+        max_breadcrumbs=0,
         # Records the address of each request to another service,
         # which for a Cal 1 Card photo has the student's ID number.
         disabled_integrations=[StdlibIntegration],

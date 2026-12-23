@@ -45,20 +45,19 @@ def _rollback_quietly():
         return False
 
 
-def _flash_unexpected_error(action, logged_as=None):
+def _flash_unexpected_error(action):
     """
     Rolls back, and says an action failed, with a short reference to find the error in the logs by.
     Call it while handling the exception: its text never reaches the user, since it can hold SQL
     statements, their student data and the database's host, and flashes are stored in the
-    (unencrypted) session cookie. `logged_as` is the action for the logs, which go to Sentry, if
-    `action` names a student.
+    (unencrypted) session cookie.
 
     The rollback leaves the session usable (on Postgres, a failed statement aborts the transaction)
     but expires every loaded object: read what is needed afterwards, like names and redirect URLs, first.
     """
     _rollback_quietly()
     ref = secrets.token_hex(4)
-    current_app.logger.exception("Couldn't %s (ref %s)", logged_as or action, ref)
+    current_app.logger.exception("Couldn't %s (ref %s)", action, ref)
     flash(f"Couldn't {action} due to an unexpected error (ref {ref}).", 'error')
 
 
@@ -87,12 +86,12 @@ def _flash_skipped_courses(skipped):
               f"code or start date: {_some_of(names)}", 'warning')
 
 
-def _commit_or_flash(action, find_duplicate=None, duplicate_message=None, logged_as=None):
+def _commit_or_flash(action, find_duplicate=None, duplicate_message=None):
     """Commits, or rolls back and says why it couldn't (see _commit), and returns whether it committed."""
-    return _commit(action, find_duplicate, duplicate_message, logged_as) == SAVED
+    return _commit(action, find_duplicate, duplicate_message) == SAVED
 
 
-def _commit(action, find_duplicate=None, duplicate_message=None, logged_as=None):
+def _commit(action, find_duplicate=None, duplicate_message=None):
     """
     Commits, or rolls back and says why it couldn't, and returns SAVED, DUPLICATE or FAILED.
 
@@ -115,9 +114,9 @@ def _commit(action, find_duplicate=None, duplicate_message=None, logged_as=None)
         if duplicate:
             flash(duplicate_message(duplicate), 'error')
             return DUPLICATE
-        _flash_unexpected_error(action, logged_as)
+        _flash_unexpected_error(action)
     except Exception:
-        _flash_unexpected_error(action, logged_as)
+        _flash_unexpected_error(action)
     return FAILED
 
 
@@ -1020,9 +1019,9 @@ def delete_student(exam_student):
             # loads their seat assignment, to delete it with them
             db.session.delete(student)
         except Exception:
-            _flash_unexpected_error(f"delete student {name}", logged_as="delete a student")
+            _flash_unexpected_error(f"delete student {name}")
             return redirect(students_url)
-        if _commit_or_flash(f"delete student {name}", logged_as="delete a student"):
+        if _commit_or_flash(f"delete student {name}"):
             flash("Deleted student.", 'success')
         return redirect(students_url)
     return redirect(url_for('views.students', exam=exam))
@@ -1169,8 +1168,7 @@ def assign_student(exam_student):
                 lambda: _single_assignment_clash(student_id, seat_id, old_seat_id),
                 lambda clash: f"Couldn't assign {name}: " + (
                     f"they were just given seat {clash.seat.display_name}." if clash.student_id == student_id
-                    else f"that seat was just given to {clash.student.name}."),
-                logged_as="assign a student"):
+                    else f"that seat was just given to {clash.student.name}.")):
             flash(f"Successfully assigned {name}.", 'success')
         return redirect(students_url)
     # The page draws every room with every seat's occupant, so load all of it up front

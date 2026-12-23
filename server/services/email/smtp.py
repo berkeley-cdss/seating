@@ -61,7 +61,7 @@ def construct_smtp_server(smtp: SMTPConfig):
         if smtp.use_auth:
             smtp_server.login(smtp.username, smtp.password)
     except Exception as e:
-        current_app.logger.error(f"Error occurred when connecting to SMTP server: {str(e)}\nConfig:\n{smtp}")
+        current_app.logger.error("Error occurred when connecting to SMTP server: %s\nConfig:\n%s", e, smtp)
         return None
     return smtp_server
 
@@ -86,7 +86,7 @@ def send_email_batch(*, smtp_server: SMTP, batch=list[EmailMessage], envelope_se
                 break
             except Exception as e:
                 current_app.logger.error(
-                    f"Error on attempt {attempt + 1} for email to {msg['To']}: {str(e)}", exc_info=True)
+                    "Error on attempt %d for email to %s: %s", attempt + 1, msg['To'], e, exc_info=True)
                 if attempt < max_retries - 1:
                     cur_delay = retry_delay * (2 ** attempt) if exponential_backoff else retry_delay
                     sleep(cur_delay)
@@ -119,7 +119,7 @@ def send_emails(*, smtp: SMTPConfig, messages=list[EmailMessage],
             sleep(batch_delay)
     except Exception as e:
         err_msg = f"Error occurred when sending emails: {str(e)} (Batch number: {i})\n Config: \n{smtp}"
-        current_app.logger.error(err_msg)
+        current_app.logger.error("Error occurred when sending emails: %s (Batch number: %d)\n Config: \n%s", e, i, smtp)
         # everything that is not reached is considered failed
         already_categorized = set([msg for msg, _ in successful_emails + failed_emails])
         for msg in messages:
@@ -129,6 +129,5 @@ def send_emails(*, smtp: SMTPConfig, messages=list[EmailMessage],
         try:
             smtp_server.quit()
         except Exception as e:
-            err_msg = f"Error occurred when closing SMTP server: {str(e)}\n Config: \n{smtp}"
-            current_app.logger.error(err_msg)
+            current_app.logger.error("Error occurred when closing SMTP server: %s\n Config: \n%s", e, smtp)
     return successful_emails, failed_emails
