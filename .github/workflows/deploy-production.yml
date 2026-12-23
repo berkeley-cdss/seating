@@ -53,7 +53,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: ${{ steps.deploy.outputs.url }}
+      url: https://seating.berkeley.edu
     permissions:
       contents: read
       # Lets google-github-actions/auth exchange GitHub's OIDC token for GCP
